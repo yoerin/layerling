@@ -35,14 +35,14 @@ export type ShapeLibrarySectionId =
  */
 export const SHAPE_LIBRARY_SECTIONS: readonly { id: Exclude<ShapeLibrarySectionId, "other">; shapes: readonly string[] }[] = [
   { id: "basic", shapes: ["box", "roundedBox", "cylinder", "shapedCylinder", "slot", "ellipse", "polygon", "wedge", "cove", "profileBar", "sphere", "cone", "curvedCone", "pyramid", "trapezohedron", "gemstone", "roof", "round-roof", "half-sphere", "paraboloid", "head", "egg", "torus", "sector", "arrow"] },
-  { id: "vessels", shapes: ["loft", "tube", "bentTube", "channelTee", "pipeFitting", "vase", "planter", "lampshade"] },
+  { id: "vessels", shapes: ["loft", "tube", "bentTube", "channelTee", "channelWye", "channelCross", "pipeFitting", "vase", "planter", "lampshade"] },
   { id: "holes", shapes: ["counterbore", "countersink", "teardrop", "port", "keyhole", "threadInsert", "magnetPocket", "drillJig"] },
   { id: "connections", shapes: ["thread", "washer", "finishingWasher", "turningKnob", "hinge", "foldingHandle", "dovetail", "pipeClamp"] },
   { id: "enclosure", shapes: ["screwBoss", "snapFit", "latch", "rib", "panelScale"] },
   { id: "mechanics", shapes: ["spring", "gear", "wormGearSet", "hirth", "pulley", "ropePulley", "knurl", "bearing", "tyre", "rim"] },
   // Bought parts true to size, to build a printer, a CNC router or a plotter around (PR #3160).
   { id: "machineParts", shapes: ["stepperMotor", "linearRail"] },
-  { id: "systems", shapes: ["gridfinity", "toolInsert", "sbcBoard", "fan", "vesaPlate75", "energyChain", "marbleTrack"] },
+  { id: "systems", shapes: ["gridfinity", "toolInsert", "sbcBoard", "fan", "vesaPlate75", "energyChain", "drawerCabinet", "marbleTrack"] },
   // The hook, the box, the cup and the board for pegboards with 5 × 15 mm slots, the slot back with its peg for walls
   // on a 25 mm grid, openGrid's board, snap and connector, and the T-Clip with its seat: one kind (`skadis`), one section.
   { id: "wallSystem", shapes: ["skadis", "skadisBin", "skadisCup", "skadisBoard", "skadisRail", "skadisRailPeg", "skadisOpenGrid", "skadisOpenGridSnap", "skadisOpenGridConnector", "skadisTClip", "skadisTClipSeat", "skadisJoiner", "skadisEdgeJoiner", "skadisSnapPeg", "frenchCleat", "shelfConnector"] },
@@ -86,6 +86,8 @@ export const SHAPE_LIBRARY_SECTION_LABELS: Record<ShapeLibrarySectionId, Message
 export const SHAPE_LABEL_KEYS: Record<string, MessageKey> = {
   planter: "vase.purposePot",
   channelTee: "shape.channelTee",
+  channelWye: "shape.channelWye",
+  channelCross: "shape.channelCross",
   lampshade: "prop.vaseLamp",
   skadisBin: "shape.skadisBin",
   skadisCup: "shape.skadisCup",
@@ -193,6 +195,7 @@ export const SHAPE_LABEL_KEYS: Record<string, MessageKey> = {
   linearCarriage: "shape.linearCarriage",
   foldingHandle: "shape.foldingHandle",
   frenchCleat: "shape.frenchCleat",
+  drawerCabinet: "shape.drawerCabinet",
   energyChain: "shape.energyChain",
   roof: "shape.roof",
   "round-roof": "shape.roundRoof",

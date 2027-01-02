@@ -31,7 +31,7 @@ export const ERROR_RULES: ErrorRule[] = [
   { pattern: /^This project is nested too deeply$/, key: "error.lylTooDeep" },
   { pattern: /requires a newer layerling/, key: "error.lylNewer" },
   { pattern: /^This file is not a layerling project$|^\.lyl file is not a valid package$|^\.lyl package is missing project\.json$/, key: "error.lylForeign" },
-  { pattern: /^\.lyl file is empty$|^\.lyl package (is missing its ZIP directory$|directory (is|entry is) (truncated|malformed)$)|^(project\.json|Legacy JSON project) is malformed$|^project\.json has an invalid |^Could not expand \.lyl package:|^'[^']+' (is damaged|holds more than its directory says)$|failed its integrity check$|^State '[^']+' references a missing node$|^Duplicate (?:asset|state|feature|attachment) ID\b|^Project has too many stored objects for the project format$|^Imported mesh contains an invalid |^A (?:derived mesh|display edge) (?:asset )?(?:has an invalid|exceeds the supported|is truncated or malformed|contains an invalid|is missing)/, key: "error.lylDamaged" },
+  { pattern: /^\.lyl file (?:is empty|exceeds the 512 MB archive limit)$|^\.lyl package (?:is missing its ZIP directory$|directory (?:is|entry is) (?:truncated|malformed)$|contains an unsafe or duplicate file path$|has an invalid number of files$|uses an unsupported compression method$|expands beyond the 1 GB safety limit$)|^(?:Encrypted|ZIP64) \.lyl packages are not supported$|^(?:project\.json|Legacy JSON project) (?:is malformed|exceeds the supported size limit)$|^project\.json (?:has an invalid |is missing assets, states, or history$)|^(?:layerling formatVersion is missing|This legacy project version is not supported|Packaged project format \d+ requires migration support that is not available)$|^Could not expand \.lyl package:|^'[^']+' (?:is damaged|holds more than its directory says)$|failed its integrity check$|^State '[^']+' (?:references (?:a )?missing node\b|contains duplicate (?:node|object) ID\b|has too many objects$)|^Legacy project contains duplicate object ID\b|^Cyclic group or history reference detected\b|^Duplicate (?:asset|state|feature|attachment) ID\b|^Missing asset '[^']+'$|^(?:Asset|Source asset|Image asset|Attachment asset) '[^']+' (?:has an |exceeds the expansion limit$)|^(?:Undo history index is invalid|Active scene state is missing|Active scene and undo history index do not match|History entry \d+ references missing state\b|Project contains an invalid number of states)$|^Project has too many stored objects for the project format$|^Embedded image has an invalid data URL$|^(?:node '[^']+'|shapes\[\d+\]|fonts\[\d+\]|metadata\.|editor\.)|^Imported mesh contains an invalid |^A (?:derived mesh|display edge) (?:asset )?(?:has an invalid|exceeds the supported|is truncated or malformed|contains an invalid|is missing)/, key: "error.lylDamaged" },
   // Saving a design in the browser (page.tsx): too big for the project file, or no room left
   { pattern: /exceeds the (?:64 MB|512 MB|1 GB) project file limit|too many stored assets for the project format|too many undo states for the project format/i, key: "error.projectTooLarge" },
   // One mesh, one body's edges or one stored file too big for the format: the history is not what is in the way.
@@ -69,7 +69,7 @@ export const ERROR_RULES: ErrorRule[] = [
   // Building bricks (brickSolid.ts) and the Wall-System slot back and slot peg (skadisSolid.ts)
   { pattern: /The braille (text has no dots and no plate|(dots|plate) came out as no solid)/i, key: "error.solidNotValid" },
   { pattern: /The (brick|gear) (has no outline|came out as no solid)|The slot back's slot is not a valid solid|The slot (back(?:'s slot)?|peg) came out as \d+ solids|The [\w' -]{1,40} came out as \d+ solids or is not valid/i, key: "error.solidNotValid" },
-  { pattern: /The (screw boss|snap-fit|latch|rib|pipe clamp|wall hook, slot back, slot peg or snap peg|building brick|egg|braille|shaped cylinder|turning knob|shelf connector|pipe fitting(?: coupler)?|marble track|panel scale|lithophane stand|tyre|rim) is not a valid solid|The tyre (sewed into \d+ shells|came out as \d+ solids|has a ring with no skin under it)|Two rings of the tyre stand on the same place|A block of the tyre's tread could not be sloped|The blocks of the tyre's tread could not be joined to it|The rim came out as \d+ solids|The panel scale (has no height|has no solids|arc could not be joined)|The (lattice tower|lithophane stand) came out as \d+ solids|The marble track (sewed into \d+ shells|came out as \d+ solids)|The (screw boss|rib|gusset|pipe clamp|latch|shelf connector|pipe fitting)[\w' -]{0,40} came out (?:as \d+ solids|with \d+ collar faces)|The snap-fit has neither hook nor catch/i, key: "error.solidNotValid" },
+  { pattern: /The (screw boss|snap-fit|latch|rib|pipe clamp|wall hook, slot back, slot peg or snap peg|building brick|egg|braille|shaped cylinder|turning knob|shelf connector|pipe fitting[\w' -]{0,40}|marble track|panel scale|lithophane stand|tyre|rim) is not a valid solid|The tyre (sewed into \d+ shells|came out as \d+ solids|has a ring with no skin under it)|Two rings of the tyre stand on the same place|A block of the tyre's tread could not be sloped|The blocks of the tyre's tread could not be joined to it|The rim came out as \d+ solids|The panel scale (has no height|has no solids|arc could not be joined)|The (lattice tower|lithophane stand) came out as \d+ solids|The marble track (sewed into \d+ shells|came out as \d+ solids)|The (screw boss|rib|gusset|pipe clamp|latch|shelf connector|pipe fitting)[\w' -]{0,40} came out (?:as \d+ solids|with \d+ (?:collar|joint) faces)|The snap-fit has neither hook nor catch/i, key: "error.solidNotValid" },
   // Energy chain exact pieces (energyChainSolid.ts)
   { pattern: /An energy chain layer has no height/i, key: "error.primitiveDimensions" },
   { pattern: /The egg's [\w' -]{1,40} (came out as \d+ (?:shells|solids)|has no single cone for its thread|is not a valid solid)|The egg's open wall has too many cells for an exact CAD body|A half of the egg is not a valid solid/i, key: "error.solidNotValid" },
@@ -138,7 +138,7 @@ export const ERROR_RULES: ErrorRule[] = [
   // The kernel's memory gave out elsewhere, as in a STEP export: the browsers' own words for it (Chrome, Safari, Firefox,
   // then the C++ library's). They came up raw; the sentence above speaks of the edge tool. "Aborted()" without a reason is
   // the solid kernel's own word for an allocation that failed; with one it is a load that did.
-  { pattern: /memory access out of bounds|out of bounds memory access|\bindex (?:is )?out of bounds|cannot enlarge memory|\bbad_alloc\b|^Aborted\((?:OOM)?\)/i, key: "error.outOfMemory" },
+  { pattern: /memory access out of bounds|out of bounds memory access|\bindex (?:is )?out of bounds|cannot enlarge memory|\bbad_alloc\b|maximum call stack size exceeded|too much recursion|(?:^|:\s*)Aborted\((?:OOM)?\)/i, key: "error.outOfMemory" },
   // A wall with loose bricks that cannot be broken off (Discussion #3107, editorBrickRuin.ts).
   { pattern: /bricks with plaster over them cannot be broken off/i, key: "ruin.errorPlaster" },
   { pattern: /the shape covers no bricks/i, key: "ruin.errorMiss" },
@@ -171,7 +171,7 @@ export const ERROR_RULES: ErrorRule[] = [
   // Thrown for an extrusion too, which has no axis: it used to read "... on the left side of the revolve axis" there.
   { pattern: /No closed profile found/i, key: "status.closeProfile" },
   // Thrown for an extrusion as well, which revolves nothing (#2305): it read "could not be revolved" there.
-  { pattern: /OpenCascade produced invalid sketch topology/i, key: "error.sketchNotValid" },
+  { pattern: /OpenCascade produced invalid sketch topology|The CAD kernel could not build this sketch/i, key: "error.sketchNotValid" },
   { pattern: /revolve profile has no filled area/i, key: "error.revolveNoArea" },
   { pattern: /profile could not be revolved into a valid solid/i, key: "error.revolveNotValid" },
   { pattern: /All profile paths are open/i, key: "error.sketchOpenPaths" },
@@ -342,7 +342,7 @@ export const ERROR_RULES: ErrorRule[] = [
 ];
 
 const GERMAN_HINT = /\b(der|die|das|dem|den|nicht|und|ein|eine|einen|wurde|konnte|bitte|keine|kein|wird|ist|mit|für)\b|[äöüß]/i;
-const ENGLISH_HINT = /\b(the|is|are|not|could|cannot|must|has|have|no|contains|invalid|failed|unable|file|too|was|were|to|of|and|or|missing|unexpected)\b/i;
+const ENGLISH_HINT = /\b(the|is|are|not|could|cannot|must|has|have|no|contains|invalid|failed|unable|file|too|was|were|to|of|and|or|missing|unexpected|unreachable)\b/i;
 
 const ENGLISH_WORDS = new RegExp(ENGLISH_HINT.source, "gi");
 

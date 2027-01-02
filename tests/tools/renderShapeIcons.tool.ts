@@ -39,7 +39,7 @@ import { createScrewHoleGeometry } from "@/lib/screwHoleGeometry";
 import { createHoneycombGeometry } from "@/lib/honeycombGeometry";
 import { createRoundedBoxGeometry } from "@/lib/roundedBoxGeometry";
 import { createThreadGeometry } from "@/lib/threadGeometry";
-import { bentTubeNaturalDimensions, createBentTubeGeometry } from "@/lib/bentTubeGeometry";
+import { bentTubeNaturalDimensions, createBentTubeGeometry, type BentTubeShapeFields } from "@/lib/bentTubeGeometry";
 import { createGearGeometry, wormGearPairPlacement } from "@/lib/gearGeometry";
 import { createHirthGeometry } from "@/lib/hirthGeometry";
 import { createBearingGeometry } from "@/lib/bearingGeometry";
@@ -961,21 +961,27 @@ describe("palette icons", () => {
         build: () => createBentTubeGeometry({ ...fields, ...natural }),
       });
     }
-    {
-      const fields = {
-        bentTubeProfile: "uChannel" as const,
+    for (const [id, own] of [
+      ["channelTee", {}],
+      ["channelWye", { channelBranchForm: "wye", bentTubeSegments: [{ length: 30, bendAngle: 0, bendRadius: 15, roll: 0 }] }],
+      ["channelCross", { channelBranchForm: "cross", channelBranchOpposite: "tail" }],
+    ] as const) {
+      const fields: BentTubeShapeFields = {
+        bentTubeProfile: "uChannel",
         bentTubeSize: 11,
         bentTubeProfileWidth: 20,
         bentTubeWall: 2,
         bentTubeQuality: 48,
         bentTubeSegments: [{ length: 60, bendAngle: 0, bendRadius: 15, roll: 0 }],
-        channelDovetail: "both" as const,
-        channelBranch: "tail" as const,
+        channelDovetail: "both",
+        channelBranch: "tail",
         channelBranchLength: 30,
+        ...own,
+        ...("bentTubeSegments" in own ? { bentTubeSegments: [...own.bentTubeSegments] } : {}),
       };
       const natural = bentTubeNaturalDimensions(fields);
       render({
-        name: "apps/web/public/assets/editor/shape-icons-gray/channelTee.png",
+        name: `apps/web/public/assets/editor/shape-icons-gray/${id}.png`,
         height: natural.height,
         lay: false,
         azimuth: 215,
@@ -1633,6 +1639,41 @@ describe("palette icon of the French cleat", () => {
       height: geometry.boundingBox!.max.y,
       lay: false,
       azimuth: 55,
+      elevation: 24,
+      build: () => geometry,
+    });
+  });
+});
+
+describe("palette icon of the drawer cabinet", () => {
+  it("renders a small cabinet put together, one drawer pulled out", async () => {
+    const runtime = await manifoldModule();
+    runtime.setup();
+    const { Manifold } = runtime;
+    const { DRAWER_CABINET_DEFAULTS, drawerCabinetMeasures } = await import("@/lib/drawerCabinet");
+    // Few compartments and thick walls, so that they are large enough to be read in an icon.
+    const settings = { ...DRAWER_CABINET_DEFAULTS, width: 100, height: 90, depth: 60, columns: 2, rows: 2, wall: 6, divider: 5, gap: 1.5 };
+    const { cell, drawer, room } = drawerCabinetMeasures(settings);
+    const block = (size: [number, number, number], at: [number, number, number]) => Manifold.cube(size, true).translate(at);
+    const { width, height, depth, wall, divider } = settings;
+    let solid = block([width - wall, height, depth], [0, height / 2, 0]).add(block([width, wall, depth], [0, wall / 2, 0])).add(block([width, wall, depth], [0, height - wall / 2, 0]));
+    for (const column of [-1, 1]) for (const row of [0, 1]) {
+      const x = (column * (cell.width + divider)) / 2;
+      const y = wall + row * (cell.height + divider) + cell.height / 2;
+      solid = solid.subtract(block([cell.width, cell.height, depth], [x, y, wall]));
+      const out = column > 0 && row > 0 ? 26 : 0;
+      const box = block([drawer.width, drawer.height, drawer.depth], [x, y, out])
+        .subtract(block([room.width - 4, drawer.height, room.depth - 4], [x, y + 4, out]))
+        .add(block([drawer.width / 2, 5, 9], [x, y + drawer.height / 2 - 6, out + drawer.depth / 2 + 4]));
+      solid = solid.add(box);
+    }
+    const geometry = await kernelGeometry(solid);
+    geometry.computeBoundingBox();
+    render({
+      name: "apps/web/public/assets/editor/shape-icons-gray/drawerCabinet.png",
+      height: geometry.boundingBox!.max.y,
+      lay: false,
+      azimuth: 30,
       elevation: 24,
       build: () => geometry,
     });

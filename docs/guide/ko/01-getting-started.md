@@ -34,7 +34,7 @@ layerling은 브라우저에서 바로 실행되는 3D 프린팅용 디자인 �
 
 ### 붙여넣기
 
-{{ui:editor.tool.paste}} 도구([[Ctrl]]+[[V]])는 {{ui:editor.tool.copy}} 도구로 복사한 개체를 디자인에 추가합니다. {{ui:common.duplicate}} 도구는 복사와 붙여넣기를 한 번에 수행합니다. 붙여넣기를 하면 각 부품이 원래 위치에서 살짝 비켜난 곳에 놓입니다. 다른 프로그램에서 가져온 부품은 빌드 플레이트에서 멀리 떨어진 곳에 배치될 수 있는데, 이를 위해 설정의 {{ui:workspace.controls}} 아래에 {{ui:workspace.pasteCentered}} 옵션이 있습니다. 이 옵션을 켜면 붙여넣은 부품들을 작업 평면 중앙에 모아 바닥에 내려놓습니다. 특정 위치에 붙여넣으려면 해당 위치를 마우스 오른쪽 버튼으로 클릭하고 {{ui:contextMenu.pasteHere}} 항목을 선택하거나, 원하는 위치에 커서를 대고 [[Ctrl]]+[[Shift]]+[[V]] 키를 누르세요. 그러면 부품들의 중심이 그 위치에 맞춰져 작업 평면 위에 놓입니다. {{ui:inspector.snapGrid}} 설정이 켜져 있으면 두 방법 모두 그리드 간격을 따릅니다. 그리드에 맞춰진 부품은 복사본도 그리드에 맞춰집니다.
+{{ui:editor.tool.paste}} 도구([[Ctrl]]+[[V]])는 {{ui:editor.tool.copy}} 도구로 복사한 개체를 디자인에 추가합니다. {{ui:common.duplicate}} 도구는 복사와 붙여넣기를 한 번에 수행합니다. 붙여넣기를 하면 각 부품이 원래 위치에 놓이며, 같은 부품이 이미 그 자리에 있을 때만 복사본을 살짝 옆으로 옮깁니다. 다른 프로그램에서 가져온 부품은 빌드 플레이트에서 멀리 떨어진 곳에 배치될 수 있는데, 이를 위해 설정의 {{ui:workspace.controls}} 아래에 {{ui:workspace.pasteCentered}} 옵션이 있습니다. 이 옵션을 켜면 붙여넣은 부품들을 작업 평면 중앙에 모아 바닥에 내려놓습니다. 특정 위치에 붙여넣으려면 해당 위치를 마우스 오른쪽 버튼으로 클릭하고 {{ui:contextMenu.pasteHere}} 항목을 선택하거나, 원하는 위치에 커서를 대고 [[Ctrl]]+[[Shift]]+[[V]] 키를 누르세요. 그러면 부품들의 중심이 그 위치에 맞춰져 작업 평면 위에 놓입니다. {{ui:inspector.snapGrid}} 설정이 켜져 있으면 두 방법 모두 그리드 간격을 따릅니다. 그리드에 맞춰진 부품은 복사본도 그리드에 맞춰집니다.
 
 ### 삭제
 
@@ -88,7 +88,7 @@ layerling은 브라우저에서 바로 실행되는 3D 프린팅용 디자인 �
 
 ### 바닥글
 
-창 하단에는 여러 링크가 있습니다. {{ui:dashboard.sponsor}} 항목은 프로젝트를 후원할 수 있는 페이지로 이동하며, {{ui:dashboard.userGuide}} 항목은 이 가이드를 열고, {{ui:dashboard.faq}} 항목은 그 안의 자주 묻는 질문 페이지를 엽니다. {{ui:dashboard.forum}} 항목은 질문, 아이디어 및 버그 제보를 남길 수 있는 공간(GitHub Discussions, 독일어의 경우 drucktipps3d 포럼)으로 연결되며, **Facebook**은 해당 사용자 그룹으로 이동합니다. {{ui:editor.bugReport}} 버튼은 버그 제보용 ZIP 파일을 생성하며, **GitHub**는 GitHub 프로젝트 페이지로 이동하고, 버전 번호를 누르면 릴리스 노트가 열립니다. 법적 고지(Imprint) 및 개인정보 처리방침 링크는 현재 사용 중인 layerling 사본을 운영하는 주체에 따라 연결됩니다. 개요 화면에서 {{ui:dashboard.shortcutsLink}}은 키보드 단축키 목록을 엽니다. 법적 고지와 개인정보 처리방침은 그 아래 작은 줄의 상표 안내 옆에 있습니다. 개요 화면에서 **Facebook** 옆에 있는 **Logos**는 로고, 프로필 배너, 배지를 다운로드하는 페이지로 연결됩니다.
+창 하단에는 여러 링크가 있습니다. {{ui:dashboard.sponsor}} 항목은 프로젝트를 후원할 수 있는 페이지로 이동하며, {{ui:dashboard.userGuide}} 항목은 이 가이드를 열고, {{ui:dashboard.faq}} 항목은 그 안의 자주 묻는 질문 페이지를 엽니다. {{ui:dashboard.forum}} 항목은 질문, 아이디어 및 버그 제보를 남길 수 있는 공간(GitHub Discussions, 독일어의 경우 drucktipps3d 포럼)으로 연결되며, **Facebook**은 해당 사용자 그룹으로 이동합니다. {{ui:editor.bugReport}} 버튼은 버그 제보용 ZIP 파일을 생성하며, **GitHub**는 GitHub 프로젝트 페이지로 이동하고, 버전 번호를 누르면 릴리스 노트가 열립니다. 법적 고지(Imprint) 및 개인정보 처리방침 링크는 현재 사용 중인 layerling 사본을 운영하는 주체에 따라 연결됩니다. 개요 화면에서 {{ui:dashboard.shortcutsLink}}은 키보드 단축키 목록을 엽니다. 법적 고지와 개인정보 처리방침은 그 아래 작은 줄의 상표 안내 옆에 있습니다. 개요 화면과 이 안내서에서 **Facebook** 옆에 있는 **PDFs**는 인쇄용 PDF 7종 페이지를 열며, 그 옆의 **Logos**는 로고, 프로필 배너, 배지를 다운로드하는 페이지로 연결됩니다.
 
 ### 집중 모드
 

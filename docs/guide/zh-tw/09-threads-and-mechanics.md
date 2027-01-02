@@ -20,7 +20,7 @@ summary: 能相互配合的螺絲、螺帽與螺紋孔，以及齒輪、彈簧�
 
 ![帶圓柱頭的螺絲。右側：類型與頭部形狀，往下是規格、螺距與牙型。](shot:thread-screw)
 
-在 {{ui:prop.threadSize}} 下從清單選擇規格：公制 M2 到 M24，英吋規格 UNC 與 UNF 從 No. 4 到 1 英吋、UNEF 從 No. 12 到 1 11/16 英吋、8-UN 從 1 1/8 到 2 1/4 英吋，管螺紋 G1/16 到 G4，以及 NPT 與瓶口螺紋（見下文）。需要其他規格時，自行修改 {{ui:prop.diameter}} 或 {{ui:prop.pitch}} 即可；清單隨後會顯示 {{ui:thread.customSize}}。英吋、G 或 NPT 規格時，欄位要求的是 {{ui:prop.threadsPerInch}}，而不是以公釐計的螺距。
+在 {{ui:prop.threadSize}} 下從清單選擇規格：公制 M2 到 M24，英吋規格 UNC 與 UNF 從 No. 4 到 1 英吋、UNEF 從 No. 12 到 1 11/16 英吋、8-UN 從 1 1/8 到 2 1/4 英吋，管螺紋 G1/16 到 G4，以及 NPT 與瓶口螺紋（見下文）。需要其他規格時，自行修改 {{ui:prop.diameter}} 或 {{ui:prop.pitch}} 即可；清單隨後會顯示 {{ui:thread.customSize}}。英吋、G 或 NPT 規格時，欄位要求的是 {{ui:prop.threadsPerInch}}，而不是以公釐計的螺距。 對於大蓋子或管件，{{ui:prop.diameter}} 可直接輸入至 500 mm；滑桿仍停在 160 mm，以便輕鬆調整小尺寸。
 
 清單依系列分組，欄位下方會標出所選規格所屬的系列，並附上日常生活中熟悉的例子：
 
@@ -52,7 +52,7 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 - **{{ui:prop.threadChamferTop}}、{{ui:prop.threadChamferBottom}}、{{ui:prop.headChamfer}} 與 {{ui:prop.rimChamfer}}：** 兩端的倒角，讓螺紋起牙乾淨、頭部沒有銳邊。螺桿、螺帽或螺紋孔的每一端都有自己的倒角，所以頂端可以長、底端可以短或不做。螺絲只在尖端有一個，標示為 {{ui:prop.chamfer}}。在螺帽或螺紋孔上，倒角是孔口超出外徑的擴口量；錐面以 45 度一路延伸到螺紋芯部，因此外徑處不會留下台階。
 
 在 {{ui:thread.rod}} 與 {{ui:thread.bore}} 之間切換螺紋會保留其長度。螺帽與螺絲則從各自的標準尺寸開始。
-- **{{ui:prop.quality}}：** 螺紋計算的精細程度。越高越精確，但越慢。
+- **{{ui:prop.quality}}：** 螺紋計算的精細程度。越高越精確，但越慢。 最高可達 180，大直徑螺紋會自動加密細分以保持圓潤。
 
 列印螺紋是另一個主題。列印大零件之前，先做一對螺絲與螺帽當測試，並依你的印表機調整間隙。
 
@@ -91,7 +91,7 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 ## 齒輪
 
-{{ui:shape.gear}} 有 {{ui:gear.spur}}、{{ui:gear.helical}}、{{ui:gear.herringbone}} 與 {{ui:gear.bevel}}，以及 {{ui:gear.internal}}、{{ui:gear.rack}}、{{ui:gear.worm}}、{{ui:gear.wormWheel}} 與 {{ui:gear.ratchet}}（見下文）。新齒輪在 {{ui:prop.gearProfile}} 下為 {{ui:gear.profileInvolute}}：齒面為漸開線的齒，與齒輪產生器及工程上的用法一致。這種齒能平順地互相滾動。你設定 {{ui:prop.teeth}} 的齒數（6 到 500）與 {{ui:prop.gearModule}}，尺寸隨之決定：外徑為模數 ×（齒數 + 2），節圓為模數 × 齒數。新齒輪從模數 2 開始。兩個齒輪要嚙合，必須模數相同、{{ui:prop.gearPressureAngle}} 相同（通常為 20°），且中心距為（齒數 + 齒數）× 模數 / 2。同時選取兩個齒輪，屬性面板會給出該中心距以及目前實際的中心距。如果齒輪應該留在原位，它也會給出讓它們在該處嚙合的模數，{{ui:inspector.gearPairFitApply}} 一步就能讓兩個齒輪都採用該模數；各自的齒數、高度與中心孔維持不變。如果有兩個以上的齒輪，這樣做會破壞前一對：中間齒輪的模數又會改變。這時改用 {{ui:inspector.gearPairKeep}}，對兩個齒輪各用一次：該齒輪保持原樣，另一個齒輪採用它的模數，並沿兩個中心的連線移到兩者嚙合的距離。齒輪鏈要一對一對地調整，每次都保留已經就位的那個齒輪。如果此時齒對齒而不是齒對齒槽，就把其中一個齒輪轉半個齒，也就是 180° 除以它的齒數。{{ui:prop.gearBacklash}} 會從齒上削去一點，避免列印出來的成對齒輪卡死。這個值針對整對齒輪，每個齒輪承擔一半；0.2 mm 是不錯的起點，0 則是精確的齒輪。基圓以下，齒面筆直向下延伸到齒根，不像刀具加工那樣有根切。這適合列印，但齒數低於約 17 的極小齒輪可能會在齒根處輕微摩擦。
+{{ui:shape.gear}} 有 {{ui:gear.spur}}、{{ui:gear.helical}}、{{ui:gear.herringbone}} 與 {{ui:gear.bevel}}，以及 {{ui:gear.internal}}、{{ui:gear.rack}}、{{ui:gear.worm}}、{{ui:gear.wormWheel}} 與 {{ui:gear.ratchet}}（見下文）。新齒輪在 {{ui:prop.gearProfile}} 下為 {{ui:gear.profileInvolute}}：齒面為漸開線的齒，與齒輪產生器及工程上的用法一致。這種齒能平順地互相滾動。你設定 {{ui:prop.teeth}} 的齒數（6 到 500）與 {{ui:prop.gearModule}}，尺寸隨之決定：外徑為模數 ×（齒數 + 2），節圓為模數 × 齒數。新齒輪從模數 2 開始。兩個齒輪要嚙合，必須模數相同、{{ui:prop.gearPressureAngle}} 相同（通常為 20°），且中心距為（齒數 + 齒數）× 模數 / 2。同時選取兩個齒輪，屬性面板會給出該中心距以及目前實際的中心距。如果齒輪應該留在原位，它也會給出讓它們在該處嚙合的模數，{{ui:inspector.gearPairFitApply}} 一步就能讓兩個齒輪都採用該模數；各自的齒數、高度與中心孔維持不變。如果有兩個以上的齒輪，這樣做會破壞前一對：中間齒輪的模數又會改變。這時改用 {{ui:inspector.gearPairKeep|…}}，對兩個齒輪各用一次：該齒輪保持原樣，另一個齒輪採用它的模數，並沿兩個中心的連線移到兩者嚙合的距離。齒輪鏈要一對一對地調整，每次都保留已經就位的那個齒輪。如果此時齒對齒而不是齒對齒槽，就把其中一個齒輪轉半個齒，也就是 180° 除以它的齒數。{{ui:prop.gearBacklash}} 會從齒上削去一點，避免列印出來的成對齒輪卡死。這個值針對整對齒輪，每個齒輪承擔一半；0.2 mm 是不錯的起點，0 則是精確的齒輪。基圓以下，齒面筆直向下延伸到齒根，不像刀具加工那樣有根切。這適合列印，但齒數低於約 17 的極小齒輪可能會在齒根處輕微摩擦。
 
 ![齒輪及其設定。](shot:gear)
 
@@ -159,7 +159,7 @@ G 規格是符合 ISO 228-1 的平行惠氏管螺紋，常見於水、瓦斯、�
 
 {{ui:prop.channelDovetail}}：將槽首尾相扣：起點在底部有插槽，終點有燕尾，從上方落入下一段槽的插槽。外側保持平整，兩者都可平放無支撐列印。插槽在起點需要 18.5 mm 的直槽，燕尾在終點需要 9 mm。{{ui:prop.channelDovetailGap}}：燕尾每側的間隙：越小越緊，越大越鬆。只改變插槽，因此任何燕尾都能配合。
 
-{{ui:prop.channelBranch}}：從此槽中間以直角引出第二條槽，成為 T 形件。分支末端可為平端、插座或燕尾，蓋子也會跟著變化。需要另一側時請鏡像形狀。{{ui:prop.channelBranchLength}}：從槽的中間到分支開口。
+{{ui:prop.channelBranch}}：把直槽做成 T 形、Y 形或 X 形件，並設定第一個分支的末端。蓋子也會跟著變化。需要 T 形件的分支在另一側時，請鏡像形狀。{{ui:prop.channelBranchLength}}：從各槽交會處到分支開口。{{ui:prop.channelBranchForm}}：T：從槽的中間伸出一個分支。Y：槽分成兩個相同的分支，第二個分支的端部由「燕尾端」中的「終點」決定。X：兩個分支相對而立。{{ui:prop.channelBranchAngle}}：兩個分支各自偏離直行方向的角度。{{ui:prop.channelBranchOpposite}}：另一側分支的端部形式。長度與第一個分支相同。
 
 對於外圓內圓的管子，{{ui:prop.bellEnd}} 可將起點、終點或兩端擴大為插接承口，用來接入另一根相同外徑的管子，具備 {{ui:prop.bellDepth}}、{{ui:prop.bellClearance}}（取自印表機實測間隙）與內部 45° 止檔錐面。承口位於端部直段內，開啟 {{ui:prop.tubeBoreHole}} 時其較寬內孔也會隨群組一同挖空。承口朝下放置時因內部 45° 錐面無須支撐（朝上也能列印）；請先試印一小段確認配合，列印插接接頭不保證氣密。
 
@@ -283,7 +283,7 @@ A 端平放於列印平台底部，B 端為出口（雙彎頭右側）或直管�
 
 ![工具內襯視窗：選擇照片或 SVG 檔、工具下方的紙張以及四周的餘量。](shot:tool-insert)
 
-用照片時，把工具依它們在內襯裡應有的擺法放在一張紙上，紙放在顏色較深的桌面上，然後從正上方拍照，讓整張紙都在畫面裡。這張紙用來決定比例：在 {{ui:toolInsert.paper}} 下選擇它的尺寸——A3 到 A6 與 B5，北美的 Letter、Legal、Tabloid、Half Letter 與 Executive，或選 {{ui:toolInsert.paper.custom}} 並輸入兩邊的長度（mm）。紙張直放或橫放都沒有關係。layerling 會找到這張紙，把圖片擺正並裁切到紙張範圍，所以稍微拍歪的照片也能得到正確的尺寸。有幾點能讓結果更好：
+用照片時，把工具依它們在內襯裡應有的擺法放在一張紙上，紙放在顏色較深的桌面上，然後從正上方拍照，讓整張紙都在畫面裡。這張紙用來決定比例：在 {{ui:toolInsert.paper}} 下選擇它的尺寸——A3 到 A6 與 B5，北美的 Letter、Legal、Tabloid、Half Letter 與 Executive，或選 {{ui:toolInsert.paper.custom}} 並依所選單位輸入兩邊的長度。紙張直放或橫放都沒有關係。layerling 會找到這張紙，把圖片擺正並裁切到紙張範圍，所以稍微拍歪的照片也能得到正確的尺寸。有幾點能讓結果更好：
 
 - 盡量從高處拍照，需要時用變焦拉近。只有平放在紙上的部分才符合比例：從近處看，厚的工具看起來比實際大，還會露出側面。
 - 使用均勻的光線，不要有生硬的陰影；工具會反光時不要開閃光燈。
@@ -297,7 +297,7 @@ A 端平放於列印平台底部，B 端為出口（雙彎頭右側）或直管�
 
 如果圖片沒有得到好的輪廓（帶進了陰影，或缺少反光的部分），就在{{ui:toolInsert.clickMode}}中選擇{{ui:toolInsert.clickMode.outline}}：每個輪廓都會顯示它的點。拖曳點可移動它，點按線條可加入新點，點按某個點可移除它；在放大的圖片中最方便。{{ui:toolInsert.outlineUndo}}會復原上一次改動，{{ui:toolInsert.outlineReset}}會還原所有輪廓。手動修正過的凹槽在更改{{ui:toolInsert.sensitivity}}、{{ui:toolInsert.clearance}}或{{ui:toolInsert.smoothing}}時保持不變，所以請先設定這些。移動紙張的角點或選擇其他照片會丟掉修正。與自身交叉或伸進其他凹槽的輪廓會變紅，改正後才能製作內襯。
 
-用 SVG 檔案時，每個封閉輪廓就是一件工具，小於 12 mm² 的碎點除外。{{ui:toolInsert.drawingWidth}} 設定整個圖形的寬度，單位為 mm；初始值是 SVG 本身的尺寸。
+用 SVG 檔案時，每個封閉輪廓就是一件工具，小於 12 mm² 的碎點除外。{{ui:toolInsert.drawingWidth}} 依所選單位設定整個圖形的寬度；初始值是 SVG 本身的尺寸。
 
 PDF 會依其頁面標明的尺寸讀入，因此掃描一張用筆描出工具輪廓的紙時，不需要選擇紙張尺寸。只讀取第一頁，文字會被略過。{{ui:toolInsert.fromSelection}} 則改用設計中的形狀：選取它們，它們從上方看到的輪廓就會依原尺寸成為凹槽。相互接觸的形狀共用一個凹槽。
 
@@ -364,9 +364,11 @@ PDF 會依其頁面標明的尺寸讀入，因此掃描一張用筆描出工具�
 
 {{ui:prop.skadisHookMarks}} 讓你自己選擇背面的哪個槽放掛鉤、銷或什麼都不放，掛鉤板和盒子、杯子都可以。開啟後，網格從正面顯示每個位置，最上面一排在上方，依零件原來的樣子填好；點一下，掛鉤變成銷，銷變成空，空又變回掛鉤。掛鉤在板後有唇，承擔零件的重量；銷只是放在槽裡，讓零件不傾斜。寬度下面的一行隨後統計掛鉤、銷和空位的數量，如果一個掛鉤都沒有，面板會提醒你。把零件拉大後，新位置得到零件自己會放的東西；關閉後，零件又自己放置全部位置。
 
-{{ui:prop.skadisDividersAcross}} 和 {{ui:prop.skadisDividersAlong}} 把盒子分成格子，就像 {{ui:editor.tool.hollow}} 對抽殼的盒子所做的那樣：盒底上每個方向最多 30 塊隔板，平均分布，橫向的從後到前，縱向的從一側到另一側。它們沿著圓角的前角和標籤夾的口袋走，下面一行顯示有多少格以及每格多大。{{ui:prop.skadisDividerThickness}} 不改時為 1.2 mm，{{ui:prop.skadisDividerHeight}} 不調低時到達盒緣。開啟 {{ui:prop.skadisDividerInsert}} 後，隔板變成一個可單獨取出的托盤，帶有薄底和薄壁，四周比內部小 0.25 mm：它放在盒子裡，{{ui:inspector.separateParts}} 會把它擺好以便列印。指扣缺口也會穿過托盤的壁。
+{{ui:prop.skadisDividersAcross}} 和 {{ui:prop.skadisDividersAlong}} 把盒子分成格子，就像 {{ui:editor.tool.hollow}} 對抽殼的盒子所做的那樣：盒底上每個方向最多 30 塊隔板，平均分布，橫向的從後到前，縱向的從一側到另一側。它們沿著圓角的前角和標籤夾的口袋走，下面一行顯示有多少格以及每格多大。{{ui:prop.skadisDividerThickness}} 不改時為 1.2 mm，{{ui:prop.skadisDividerHeight}} 不調低時到達盒緣。開啟 {{ui:prop.skadisDividerInsert}} 後，隔板變成一個可單獨取出的托盤，帶有薄底和薄壁，四周比內部小 0.25 mm：它放在盒子裡，{{ui:inspector.separateParts}} 會把它擺好以便列印。指扣缺口也會穿過托盤的壁。不加任何隔板也可以使用內襯：盒子留在板上，只取出托盤。開啟 {{ui:prop.skadisNotchBoxOnly}} 後，托盤的壁在缺口處保持完整，可以在那裡捏住它。
 
 {{ui:prop.skadisCompartmentWidths}}可以在同一個掛架上並排做出不同大小的盒子：從左到右為每個格子輸入一個數字，用空格分開，例如 60 90 30。隔板會移動，使內部按此比例分配，下方一行顯示每個格子的寬度。數字之和等於那裡給出的淨寬時，就會與輸入的完全一致。每個格子至少需要 1 mm。開啟{{ui:prop.skadisNotchFront}}時，這些格子各有自己的缺口，寬度為{{ui:prop.skadisNotchWidth}}的值，或以格子容許的為限。在{{ui:prop.skadisDividersAcross}}中輸入新的數量會讓隔板重新均勻分布，留空也一樣。
+
+{{ui:prop.skadisCupDiameters}}可以在同一個掛架上並排做出不同大小的圓杯：從左到右為每個杯子輸入一個數字，用空格分開，例如 60 90 30。每個數字是以目前單位計的內徑，零件會自動取所需的寬度和深度，最寬 1000 mm，最深 400 mm。它們共用一塊帶掛鉤的背板，小杯與旁邊的大杯之間由一條短筋相連。改變{{ui:prop.skadisWall}}時杯子內徑不變；改變寬度會讓所有杯子一起變大或變小；改變{{ui:prop.skadisCupDepth}}會使杯子變成橢圓形。所有杯子高度相同。開啟{{ui:prop.skadisNotchFront}}時，每個杯子都有自己的缺口。留空則恢復為單個杯子。
 
 洞洞板上的槽為 5 × 15 mm，排成間距 20 mm 的欄，每隔一欄高出 20 mm，同一欄中的槽間距 40 mm，與常見的洞洞板相同，所以商店買的配套掛鉤和形狀庫裡的掛鉤都能掛上。寬度和高度就是洞洞板的尺寸；槽置中填滿整塊板，離邊緣至少 7.5 mm。{{ui:prop.skadisBoard}} 為 5 mm，與常見洞洞板相同。{{ui:prop.skadisScrewHoles}} 會在每個角上、欄中沒有槽的位置開一個用於 4 mm 螺絲的錐形沉頭孔，背後帶一個圓形墊柱，讓洞洞板離開牆面；{{ui:prop.skadisSpacer}} 預設為 8 mm：掛鉤會伸到洞洞板後面約 4 mm，那裡需要留出空間。{{ui:prop.skadisClearance}} 讓每側的槽加大這麼多，因為列印出來的孔會稍小一些。比印表機平台更大的洞洞板，可以用 {{ui:editor.tool.split}} 工具分割。列印洞洞板時正面朝下平放，墊柱朝上。
 
@@ -487,15 +489,31 @@ PDF 會依其頁面標明的尺寸讀入，因此掃描一張用筆描出工具�
 
 ![支撐塗畫位置:左為最後一節底部、銷軸周圍;右為端件 U 形支架頂壁下方。](still:energy-chain-support-paint)
 
+## 抽屜櫃
+
+{{ui:library.section.systems}} 中的 {{ui:shape.drawerCabinet}} 是用來放螺絲、電子元件和其他小物件的櫃子。櫃壁平放列印後互相插接。你選擇外部尺寸以及並排和上下各有多少個抽屜，Layerling 會產生帶槽的櫃壁和合適的抽屜。卡片會顯示需要列印多少個抽屜以及每個抽屜有多大空間。
+
+![抽屜櫃的零件和一個抽屜平放在列印板上，以及顯示尺寸、抽屜和間隙的卡片。](shot:drawer-cabinet)
+
+{{ui:drawerCabinet.part.all}} 會把所有櫃壁平放，槽口朝上，旁邊放一個抽屜：每個格子列印一次抽屜。所有零件都不需要支撐。取消群組即可得到單個零件，例如把它們分到幾塊列印板上。{{ui:drawerCabinet.part.assembled}} 顯示完成後的櫃子，僅供查看。
+
+組裝時，從後面把兩塊側板推到底板上，直到推不動為止。把層板和直隔板交叉插好，同樣從後面推入側板之間。從上方放入背板，再從前面推上頂板。側板卡在內寬外窄的槽裡，因此無法向上提起；如果頂板太容易滑動，滴一滴膠水即可固定。{{ui:frenchCleat.play}} 是零件在槽中每一側的空間：如果零件很難推到一起，請調大。請先列印一塊側板和底板，試試是否合適。
+
 ## 彈性關節（Flexi）
 
 {{ui:editor.tool.flexi}} 把一個扁平的實體變成可以活動的小玩偶，例如魚、蛇或龍，一次列印成型（print-in-place）。實體由你自己畫或搭建，例如用草圖或擠出的 SVG。工具沿實體長度橫向把它切成若干節，並在每個切口處加一個關節：一節帶著一根直立的軸，中間比上下兩端粗，下一節帶間隙地把它包住。這樣關節既能卡住又不會黏連，所有斜面都是 45°，不需支撐即可列印。各節之間留出一道楔形缺口，寬度對應各節向兩側擺動的角度。
 
 ![被切成多節的長條，每個切口處都有一個關節。](shot:flexi-joints)
 
-選取實體（多個部件會合併，其中的孔會被減去），按下 {{ui:editor.tool.flexi}}。在視窗中設定沿哪一邊切分（{{ui:flexi.axis.auto}} 取較長的一邊）、{{ui:flexi.joints}} 的數量、{{ui:flexi.clearance}}（一般 0.4 mm 即可）以及 {{ui:flexi.swing}} 的角度。關節大小會依實體自動決定；取消 {{ui:flexi.autoSize}} 後可自己填寫 {{ui:flexi.size}}。取消 {{ui:flexi.evenLinks}} 後可以設定第一個關節離起點、最後一個離終點的距離，例如讓頭部保持為一整塊。關節所在處，實體至少應約 6 mm 高、12 mm 寬；放不下時，視窗會告訴你是哪一個。
+選取實體（多個部件會合併，其中的孔會被減去），按下 {{ui:editor.tool.flexi}}。在視窗中設定沿哪一邊切分（{{ui:flexi.axis.auto}} 取較長的一邊）、{{ui:flexi.joints}} 的數量、{{ui:flexi.clearance}}（一般 0.4 mm 即可）以及 {{ui:flexi.swing}} 的角度。關節大小會依實體自動決定；取消 {{ui:flexi.autoSize}} 後可自己填寫 {{ui:flexi.size}}。在 {{ui:flexi.placement}} 下可選擇 {{ui:flexi.placement.even}}、{{ui:flexi.placement.ends}}（設定第一個關節離起點、最後一個離終點的距離，例如讓頭部保持為一整塊），或選擇 {{ui:flexi.placement.custom}}，為每個關節單獨設定離起點的距離。關節所在處，實體至少應約 6 mm 高、12 mm 寬；放不下時，視窗會告訴你是哪一個。
+
+視窗開啟時，實體上會顯示帶編號標記的半透明切面，標出每個關節的位置。在 3D 檢視中沿實體拖曳任意標記即可直接移動該關節；拖曳會自動切換為 {{ui:flexi.placement.custom}}，並依吸附格線對齊（按住 Alt 鍵可精細移動），不會越過相鄰關節或移出實體。在列表中還可用 {{ui:flexi.addJoint}} 在最長的一節中間新增關節、移除某個關節，或用 {{ui:flexi.spreadEvenly}} 重新等距排布。套用時若有某個關節放不下，其標記會變為紅色，直到更改設定。
 
 把 {{ui:flexi.bend}} 設為 {{ui:flexi.bend.fold}} 後，各節改為上下翻折，就像柔性鑰匙圈、彩蛋或手環上的條帶。每個切口會變成一個平躺著橫穿物件、位於一半高度的鉸鏈：三個或五個並排的鉸節，輪流屬於兩側的兩節，其中一節的每個鉸節上都有一個 45° 的錐體，伸進另一節相鄰的鉸節裡。鉸節旁邊的切口從側面看是一個 V 形，張開的角度由 {{ui:flexi.fold}} 決定。鉸鏈的尺寸取自物件的高度，因此這裡不需要設定關節大小；放鉸鏈的位置物件至少應高 3.5 公釐（5 公釐以上更牢固）、寬約 12 公釐。
+
+當 {{ui:flexi.bend}} 設為 {{ui:flexi.bend.fold}} 時，{{ui:flexi.placement}} 還提供 {{ui:flexi.placement.lines}}。點擊 {{ui:flexi.drawLine}} 即可在物體上以任意角度拖曳繪製切線（按住 Shift 以 15° 吸附；Escape 先停止繪製，再按才關閉視窗），也可用 {{ui:flexi.addLine}} 新增線條。每條線包含一個或多個局部摺疊鉸鏈，可在清單中調整尺寸（{{ui:flexi.lineSize.thin}}、{{ui:flexi.lineSize.medium}}、{{ui:flexi.lineSize.thick}} 或 {{ui:flexi.lineSize.auto}}）、數量、角度、中心 X/Y、複製與鏡像。端點、整條線和單個鉸鏈都可在 3D 檢視中直接拖曳；無效線條會標紅並說明原因。
+
+將 {{ui:flexi.bend}} 設為 {{ui:flexi.bend.any}} 時，各節可向左右與上下彎曲。每處切口中，一節末端為繞內部橫桿挖出通道的球體，相鄰一節帶有套在橫桿上的豎直圓環，底部貼平平台。不需支撐即可列印。外側面依 {{ui:flexi.swingAny}}（10° 至 35°，預設 25°）的一半呈錐形張開。勾選 {{ui:flexi.autoSize}} 會依高度與寬度自動選擇不超過標準尺寸的最大球徑；取消勾選可手動設定 {{ui:flexi.sizeAny}}。在 0.4 mm 間隙與 25° 彎曲下，關節處至少需要約 5.9 mm 高、7.5 mm 寬（標準尺寸約 7.5 × 9.5 mm）。
 
 結果是一組關節節段（網格）的群組，照擺放的樣子直接列印。如果不滿意切分，復原後換別的數值再試。先用兩三個關節試印一次，就能看出間隙是否適合你的印表機。
 

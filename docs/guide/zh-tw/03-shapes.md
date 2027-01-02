@@ -28,7 +28,7 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 - **{{ui:library.section.enclosure}}：** 用於熱熔螺母與自攻螺絲的 {{ui:shape.screwBoss}}、附卡座的 {{ui:shape.snapFit}}、{{ui:shape.latch}}，以及 {{ui:shape.rib}} 或角撐板。更多內容見[螺紋與機械件](chapter:threads-and-mechanics)。
 - **{{ui:library.section.mechanics}}：** {{ui:shape.spring}}、{{ui:shape.gear}}、{{ui:shape.wormGearSet}}、{{ui:shape.hirth}}、{{ui:shape.pulley}}、{{ui:shape.ropePulley}}、用於握持的 {{ui:shape.knurl}} 與 {{ui:shape.bearing}}。
 - **{{ui:library.section.machineParts}}：** {{ui:shape.stepperMotor}} 是依實際尺寸製作的 NEMA 17 馬達，可圍繞它設計支架或外殼。{{ui:shape.linearRail}} 是依實際尺寸製作的 MGN9 或 MGN12 滑軌，附有滑塊。
-- **{{ui:library.section.systems}}：** {{ui:shape.gridfinity}} 收納盒與底板、{{ui:shape.toolInsert}}、{{ui:shape.sbcBoard}}（一塊依實際尺寸製作的單板電腦，用來圍繞它設計外殼）、{{ui:shape.fan}}（離心與軸流風扇，其螺絲孔和風口可以穿過壁）、{{ui:shape.vesaPlate75}}、{{ui:shape.energyChain}}，以及用來拼搭彈珠滑道的 {{ui:shape.marbleTrack}}。
+- **{{ui:library.section.systems}}：** {{ui:shape.gridfinity}} 收納盒與底板、{{ui:shape.toolInsert}}、{{ui:shape.sbcBoard}}（一塊依實際尺寸製作的單板電腦，用來圍繞它設計外殼）、{{ui:shape.fan}}（離心與軸流風扇，其螺絲孔和風口可以穿過壁）、{{ui:shape.vesaPlate75}}、{{ui:shape.energyChain}}、{{ui:shape.drawerCabinet}}，以及用來拼搭彈珠滑道的 {{ui:shape.marbleTrack}}。
 - **{{ui:library.section.wallSystem}}：** {{ui:shape.skadis}}、{{ui:shape.skadisBin}}、{{ui:shape.skadisCup}} 和 {{ui:shape.skadisBoard}}，用於槽為 5 × 15 mm、間距 40 mm 的洞洞板，以及 {{ui:shape.skadisRail}}、{{ui:shape.skadisRailPeg}}、{{ui:shape.skadisOpenGrid}}、{{ui:shape.skadisOpenGridSnap}}、{{ui:shape.skadisOpenGridConnector}}、{{ui:shape.skadisTClip}}、{{ui:shape.skadisTClipSeat}}、{{ui:shape.skadisJoiner}}、{{ui:shape.skadisEdgeJoiner}} 和 {{ui:shape.skadisSnapPeg}}，還有適用於任何牆面的 {{ui:shape.frenchCleat}}和{{ui:shape.shelfConnector}}。更多內容見[螺紋與機械件](chapter:threads-and-mechanics)。
 - **{{ui:library.section.lettering}}：** {{ui:shape.text}}，也可沿圓弧或自繪曲線排列，以及 {{ui:shape.braille}}、{{ui:shape.nameTag}}、{{ui:shape.iconTag}}、{{ui:shape.qrCode}}、{{ui:shape.tubeHolder}} 與用來製作發光招牌零件的 {{ui:shape.lightLetters}}。更多內容見[文字](chapter:text)。
 - **{{ui:library.section.decorative}}：** {{ui:shape.star}}、{{ui:shape.heart}}、{{ui:shape.crescent}}、{{ui:shape.patties}}（一塊用於鏤空模板和印章的圖案板），以及 {{ui:shape.pictureFrame}}。{{ui:shape.lithophane}} 在光線透過時顯出照片，{{ui:shape.lithophaneStand}} 讓它穩穩立住。
@@ -102,6 +102,8 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 | {{ui:shape.tube}} | 圓形、方形、六角或八角截面的筆直空心管或套筒。在{{ui:prop.outerDiameter}}、{{ui:prop.innerDiameter}}與{{ui:prop.bentTubeWall}}中任填兩項，第三項會自動算好。 |
 | {{ui:shape.bentTube}} | 最多由12段直管與彎管組成的管路或U型線槽，適合走管與整線。U型線槽也能搭配{{ui:prop.uChannelLid}}一起使用。 |
 | {{ui:shape.channelTee}} | 帶側分支和燕尾端的 U 形槽，可扣到其他槽上。在直的 U 形槽上開啟{{ui:prop.channelBranch}}可得到同樣的零件。 |
+| {{ui:shape.channelWye}} | 一分為二的 U 形槽，兩個分支按{{ui:prop.channelBranchAngle}}偏轉，端部為燕尾。 |
+| {{ui:shape.channelCross}} | 兩條直角交叉的 U 形槽，四個端部都是燕尾。 |
 | {{ui:shape.pipeFitting}} | 用於排煙、集塵與軟管轉接的彎頭（15° 至 180°）、直通接頭、三通、Y 形三通（30° 至 60°）、四通、雙 Y 形四通或雙彎頭，各端可自由選擇承口（{{ui:pipeFitting.connection.socket}}）或插口（{{ui:pipeFitting.connection.spigot}}）與尺寸。 |
 | {{ui:shape.vase}} | 可自訂輪廓、直肋、扭轉與表面花紋的花瓶或籃子。開啟{{ui:prop.vaseVaseMode}}就能以單層螺旋花瓶模式列印。 |
 | {{ui:vase.purposePot}} | 底部配有{{ui:prop.vaseDrainHoles}}的花盆，並可依需求搭配合身的{{ui:prop.vaseSaucer}}、內盆或壁掛架。 |
@@ -175,6 +177,7 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 | {{ui:shape.fan}} | 用於風道與固定架的鼓風機及軸流風扇（例如5015或4010）實寸樣板。設為帶有{{ui:fan.inletReach}}與{{ui:fan.outletReach}}的{{ui:inspector.hole}}，即可切出進排風口與螺絲孔。 |
 | {{ui:shape.vesaPlate}} | 具有75 × 75 mm或100 × 100 mm VESA四孔配置的平面安裝板，適用於螢幕與迷你主機，孔距在{{ui:vesaPlate.pattern}}中選擇。 |
 | {{ui:shape.energyChain}} | 盤成螺旋狀一體列印的拖鏈，用來整理並保護移動中的線材，兩端可選配固定接頭。選擇{{ui:energyChain.size}}並調整{{ui:energyChain.pinPlay}}讓鏈節靈活擺動。 |
+| {{ui:shape.drawerCabinet}} | 用來放小零件的櫃子，櫃壁平放列印後互相插接，並配有合適的抽屜。選擇外部尺寸和抽屜數量，並在 {{ui:drawerCabinet.part}} 中選擇要列印的內容。 |
 | {{ui:shape.marbleTrack}} | 給彈珠軌道或小玩具車使用的直線、彎道與螺旋軌道段，兩端附有適用耗材絲的對齊插銷孔。 |
 
 **{{ui:library.section.wallSystem}}**
@@ -521,7 +524,7 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 
 除了 {{ui:surfaceTexture.grooves}}、{{ui:surfaceTexture.knurl}}、{{ui:surfaceTexture.honeycomb}} 和 {{ui:surfaceTexture.bumps}}，還有更多圖案。{{ui:surfaceTexture.cells}} 是像鋪路石或乾裂泥土那樣的不規則單元；接縫像蜂巢一樣切得乾淨，換一個 {{ui:inspector.surfaceSeed}} 就重新排布。{{ui:surfaceTexture.hammered}} 是相互重疊的圓形凹坑，像手工鎚打銅杯上的鎚痕，每個大小和深淺略有不同；換一個 {{ui:inspector.surfaceSeed}} 也會重新排布。{{ui:surfaceTexture.topographic}} 在起伏的地形上畫出地圖的等高線，線條凸起，地勢越陡越密；在 {{ui:inspector.surfaceCrackStyle}} 中選擇 {{ui:surfaceTexture.topoStyleTerraces}}，則把地形本身做成一級級台階，換一個 {{ui:inspector.surfaceSeed}} 會得到另一片地形。{{ui:surfaceTexture.knit}}、{{ui:surfaceTexture.rope}} 和 {{ui:surfaceTexture.weave}} 模仿針織線圈、纏繞的繩子以及由立條和編條編成的籃子；它們預設凸起、圓潤，大小與原物相當。{{ui:surfaceTexture.grain}} 讓表面變得細微粗糙，像噴砂過一樣；顆粒分布在空間中，沒有接縫，也不會拉伸。{{ui:surfaceTexture.wrinkle}} 模仿皺紋漆在氣門室蓋或老式儀器上留下的細密蜿蜒的紋脊；它像顆粒一樣位於空間中，{{ui:inspector.surfaceCoverageWrinkle}} 決定紋脊的飽滿程度，換一個 {{ui:inspector.surfaceSeed}} 會重新起皺。{{ui:surfaceTexture.image}} 把一張灰階圖當作高度圖：可用現成的木紋、地形或磨石子，也可用 {{ui:inspector.surfaceImageLoad}} 載入自己的圖。其中四張是圓形的：{{ui:surfaceTexture.imageSpiral}}、{{ui:surfaceTexture.imageDartboard}} 和 {{ui:surfaceTexture.imageCircles}}（互相疊放的抽象圓形）；螺旋和飛鏢靶填滿圖塊中間的圓盤，所以選 {{ui:surfaceTexture.tilingOnce}} 時，它們只圍繞你放置的位置出現一次。{{ui:surfaceTexture.imageTreeRings}} 是鋸開的樹幹斷面：年輪圍繞髓心，帶幾道乾裂，外圈是樹皮；它也位於圖塊中間。亮處成為完整深度；{{ui:inspector.surfaceSpacingImage}} 設定一塊拼貼的寬度，在 {{ui:inspector.surfaceImageTiling}} 下，拼貼可以重複、鏡像或錯位。選擇 {{ui:surfaceTexture.tilingKaleidoscope}} 時，拼貼除了鏡像，還會沿對角線對折：圖片的一小塊就變成沒有接縫的紋飾，像萬花筒裡看到的那樣。透明背景上的深色圖畫（例如 SVG 裡的黑色線條）按其線條計算：線條變成最大深度。選擇 {{ui:surfaceTexture.tilingOnce}} 時，圖片像標籤一樣只壓印一次：{{ui:inspector.surfaceTextAround}} 和 {{ui:inspector.surfaceTextHeight}} 像文字一樣決定它的中心，{{ui:inspector.surfaceImageWidth}} 設定它的寬度，旁邊的表面保持平滑。選了面時，它總是落在這些面上，即使 {{ui:inspector.surfaceTextAround}} 和 {{ui:inspector.surfaceTextHeight}} 指向別處。 雙色的圖案（SVG、PNG 或 JPEG）在一次性壓上時，會像文字一樣沿著輪廓切出，因此斜線和曲線乾淨俐落，不會出現階梯。
 
-{{ui:surfaceTexture.tufted}}讓物體像帶鈕扣的沙發、絎縫包或羽絨外套那樣鼓起軟墊。{{ui:inspector.surfaceTuftStyle}}決定軟墊如何排列，{{ui:inspector.surfaceTuftSeam}}決定如何縫製，{{ui:inspector.surfaceTuftButton}}決定縫線交會處放哪種鈕扣，或不放。軟墊和鈕扣可各有自己的表面，例如皮革或亞麻；在{{ui:inspector.surfaceTuftButtonSurface}}中甚至可以在每個鈕扣上放一張圖像。完整的軟墊繞圓形物體一圈，沒有接縫；在盒子上，每個面都有自己的區域，並沿邊緣留出光滑的邊框。使用{{ui:inspector.surfacePatternPart}}和{{ui:inspector.surfaceTuftButtonPart}}時，只有鈕扣成為用於第二種顏色的獨立零件。在直立的牆面上，{{ui:inspector.surfaceDepth}}不超過{{ui:inspector.surfaceSpacingTufted}}約四分之一時不需支撐即可列印。在球體、蛋形或穹頂上，{{ui:surfaceTexture.even}}會讓軟墊直到頂部都保持大致相同的大小。
+{{ui:surfaceTexture.tufted}}讓物體像帶鈕扣的沙發、絎縫包或羽絨外套那樣鼓起軟墊。{{ui:inspector.surfaceTuftStyle}}決定軟墊如何排列，{{ui:inspector.surfaceTuftSeam}}決定如何縫製，{{ui:inspector.surfaceTuftButton}}決定縫線交會處放哪種鈕扣，或不放。軟墊和鈕扣可各有自己的表面，例如皮革或亞麻；在{{ui:inspector.surfaceTuftButtonSurface}}中甚至可以在每個鈕扣上放一張圖像。完整的軟墊繞圓形物體一圈，沒有接縫；在盒子上，每個面都有自己的區域，並沿邊緣留出光滑的邊框。{{ui:inspector.surfaceTuftRim}}可以像真皮沙發那樣沿邊緣加一圈圓滾邊，也可以在旁邊再加一道縫線。使用{{ui:inspector.surfacePatternPart}}和{{ui:inspector.surfaceTuftButtonPart}}時，只有鈕扣成為用於第二種顏色的獨立零件。在直立的牆面上，{{ui:inspector.surfaceDepth}}不超過{{ui:inspector.surfaceSpacingTufted}}約四分之一時不需支撐即可列印。在球體、蛋形或穹頂上，{{ui:surfaceTexture.even}}會讓軟墊直到頂部都保持大致相同的大小。
 
 {{ui:surfaceTexture.carbon}} 在實體上鋪斜紋編織的碳纖維：直向帶和橫向帶互相上下穿插，每條帶錯開一條帶的位置，於是出現熟悉的斜紋。{{ui:inspector.surfaceCarbonWeave}} 可選 {{ui:surfaceTexture.carbonTwill22}}（大多數碳纖維件的均勻編織），或 {{ui:surfaceTexture.carbonTwill21}} 和 {{ui:surfaceTexture.carbonTwill31}}，後兩者直向帶顯得長、橫向帶顯得短。{{ui:inspector.surfaceSpacingCarbon}} 設定直向帶的寬度；{{ui:inspector.surfaceCarbonCross}} 讓橫向帶更寬或更窄，得到不均勻的編織（0：一樣寬）。繞實體一圈時，帶寬會略作取整，使編織無接縫地閉合。單根纖維對列印來說太細了：看得見的是帶和它們的交叉。
 
@@ -614,6 +617,8 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 {{ui:vase.purpose}}下的第三個選項是{{ui:prop.vaseLamp}}（形狀庫裡也有它自己的圖塊）。它有無需支撐即可列印的燈罩造型（{{ui:vase.profileShadeCone}}、{{ui:vase.profileShadeBell}}、{{ui:vase.profileShadeDome}}、{{ui:vase.profileShadeLantern}}、{{ui:vase.profileShadeDrum}}）、薄壁和燈座支架：設定{{ui:prop.vaseLampSpokes}}後，燈座周圍的板變成由輻條撐起的圓環，讓光線和熱空氣通過。{{ui:vase.lampOnBase}}把無底的燈罩放在一個單獨的底座上，底座裡裝 LED 圓片或螺口燈座（{{ui:prop.vaseLampBaseShape}}、{{ui:prop.vaseLampBaseHeight}}、{{ui:prop.vaseLampBaseRibs}}）；電線從底腳後面引出。{{ui:vase.lampWall}}做成壁燈：燈罩的前半部分帶平背，另有一塊帶螺絲孔的背板作為單獨零件。{{ui:prop.vaseLampBulb}}把常見燈泡（或你自己的尺寸）放進燈罩比對：列印檢查會說明它能否放下以及離罩壁有多近。在切片軟體的花瓶模式下，燈罩立在底座上或 LED 燈餅上方，列印時不帶底層。
 
 {{ui:vase.profileShadeEnds}}讓燈罩中間保持筆直，只收窄兩端。{{ui:prop.vaseEndTop}}和{{ui:prop.vaseEndBottom}}設定離各端多遠開始收窄，{{ui:prop.vaseEndTopWidth}}和{{ui:prop.vaseEndBottomWidth}}設定端部有多窄，{{ui:prop.vaseEndForm}}決定壁是向內彎曲還是傾斜。頂部和底部以燈罩在檢視中的擺放為準。端部在很短的高度內收得越多，懸垂就越大；列印檢查會提示何時需要支撐。
+
+圖樣凸起的地方會讓燈罩的壁變厚，擋住光線。在{{ui:prop.vaseInner}}下選擇{{ui:vase.innerPattern}}，圖樣也會出現在內側：壁厚處處大致等於{{ui:prop.vaseWall}}的值，透光均勻，也更省線材。燈罩有圖樣後才會出現這個選項，{{ui:vase.effectFacets}}除外。空心花瓶也同樣適用；頸部裝有蓋子或內膽的地方，內側保持光滑。
 
 {{ui:shade.card}} 卡片把照片做進燈罩的壁裡：壁隨照片變薄變厚，開燈後照片就會浮現。圓錐、鐘形、穹頂和鼓形的燈罩都可以，有稜角的燈罩也可以。只需點擊 {{ui:shade.start}}。{{ui:shade.addPhoto}} 最多可放入八張不同的照片；{{ui:shade.count}} 多於照片時，照片會輪流出現。選擇 {{ui:shade.layout.frames}} 時，圖片大小相同，四周是平整的壁面，{{ui:shade.fit}} 會把圖片放大到燈罩允許的最大尺寸。選擇 {{ui:shade.layout.around}} 時，照片共同占滿整個燈罩，彼此之間隔著平整的條帶。圖片沿壁面量測，所以無論燈罩多麼傾斜，人臉都不會被壓扁。浮雕在內側，因此燈罩在開燈之前看起來是光滑的；在 {{ui:lithophane.relief}} 中可以把它改到外側。燈罩的圖樣到照片處為止。懸掛式燈罩是倒過來列印的，所以照片在檢視中是倒著的。帶照片的燈罩不要用花瓶模式列印，因為它的壁並非處處一樣厚。
 
@@ -842,7 +847,7 @@ layerling 的每個零件都從一個形狀開始。其餘一切都是由形狀�
 - {{ui:brick.studs}}：{{ui:brick.studs.none}} 得到平滑板，{{ui:brick.studs.center}} 得到錯位板。{{ui:brick.hollow}} 產生抓住下方凸點的圓管；關閉後底面是實心的，和底板一樣。
 - {{ui:brick.scale}}：{{ui:brick.scale.large}} 把一切放大一倍，{{ui:brick.scale.mini}} 縮小一半。{{ui:brick.scale.free}}：{{ui:brick.pitchHint}}
 - {{ui:brick.play}} 讓配合適應你的印表機：先列印一塊 2 × 2 的磚，在你已有的積木上試一試。太緊就增加 0.05，太鬆就減小。{{ui:brick.playForAll}}：{{ui:brick.playForAllHint}}
-- {{ui:brick.playUnderOwn}}：{{ui:brick.playUnderHint}}數值在 {{ui:brick.playTubes}} / {{ui:brick.playPins}} 中設定。
+- {{ui:brick.playUnderOwn}} 適合底部與頂部凸點需要不同配合值的印表機：開啟後，{{ui:brick.playTubes}} 調整較寬積木底部的圓管，{{ui:brick.playPins}} 調整單凸點寬積木底部的細柱，{{ui:brick.play}} 只調整頂部凸點。面板只顯示目前積木具備的配合項（單凸點寬只顯示 {{ui:brick.playPins}}，較寬積木顯示 {{ui:brick.playTubes}} 和 {{ui:brick.playBore}}），調整尺寸時會保留已隱藏項的數值。未開啟時底部沿用 {{ui:brick.play}}。凸點孔和切出底面沒有凸點配合，只有底面配合。
 - {{ui:brick.playBore}}: {{ui:brick.playBoreHint}} 數值為 0 時，標準尺寸下孔寬 4.8 mm；它不隨 {{ui:brick.play}} 變化。開啟 {{ui:brick.playUnderOwn}} 即可看到此項。
 - {{ui:brick.wall}}：{{ui:brick.wallHint}}標準尺寸下通常為 1.2 mm，從 1.5 mm 起壁面會接觸到下方的凸點。先拿一塊積木試試：壁越厚，積木越難拔開。{{ui:brick.playForAll}} 也會一併傳遞壁厚。
 - {{ui:workspace.fitTestMake}}：{{ui:brick.fitTestHint}}

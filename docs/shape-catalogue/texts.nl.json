@@ -115,6 +115,14 @@
   "about": "Een T-vormige aftakking voor een kabel- of ledgoot, gemaakt met de U-goot van de gebogen buis.",
   "example": "Een splitsing waar een ledstrip langs een plank afbuigt."
  },
+ "channelWye": {
+  "about": "Een Y-vormige splitsing voor een kabel- of ledgoot, gemaakt met de U-goot van de gebogen buis.",
+  "example": "Waar een kabelbundel zich naar twee bureaus splitst."
+ },
+ "channelCross": {
+  "about": "Een kruising voor kabel- of ledgoten, gemaakt met de U-goot van de gebogen buis.",
+  "example": "Waar twee kabelroutes elkaar op een muur kruisen."
+ },
  "pipeFitting": {
   "about": "Bocht, koppeling, T-stuk of Y-stuk, met moffen of spieën aan de uiteinden.",
   "example": "Twee slangen van een stofafzuiging verbinden."
@@ -282,6 +290,10 @@
  "energyChain": {
   "about": "Een kabelrups die in zijn geheel geprint wordt, opgerold als spiraal.",
   "example": "De kabels van een bewegende printkop geleiden."
+ },
+ "drawerCabinet": {
+  "about": "Een kastje van platte wanden die in elkaar schuiven, met passende lades.",
+  "example": "Schroeven en elektronica-onderdelen sorteren."
  },
  "marbleTrack": {
   "about": "Een stuk knikkerbaan.",

@@ -101,7 +101,7 @@ import { countSlicedFacesForTwist, meshForTwist, TWIST_MAX_SUBDIVIDE_FACES, twis
 import { groupedContentScale, groupedPartSizeScale, scaleGroupedVertices } from "@/lib/groupScale";
 import { quaternionForShape } from "@/lib/geometryRotation";
 import { isProgramLoadError } from "@/lib/programLoadError";
-import { canonicalizeShape, deformsAboutOrigin, extrudeTwistPivot, meshYawDegrees, mirroredAxisCount, mirrorSign, preservesEdgeTreatmentSize, shapeHasShapeDeform, resizedImportedMeshPositions, resizedShapeSize, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
+import { canonicalizeShape, deformsAboutOrigin, extrudeTwistPivot, hasCylinderAxisWrapBox, meshYawDegrees, mirroredAxisCount, mirrorSign, preservesEdgeTreatmentSize, shapeHasShapeDeform, resizedImportedMeshPositions, resizedShapeSize, shapeDepth, shapeExtrudeDeformAt, shapeHasExtrudeDeform, shapeHasTaper, shapeTaperScaleAt, shapeWidth } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
 export type Vec3 = [number, number, number];
@@ -219,7 +219,16 @@ function sanitizeName(name: string) {
  * The extent a taper or twist works over: its lowest and highest point and the middle it turns about. Left out, it is
  * the mesh's own extent. One part of a group passes the group's, so it turns as it does inside the whole (#1648).
  */
-export type DeformFrame = { minY: number; maxY: number; centerX: number; centerZ: number };
+export type DeformFrame = {
+  minY: number;
+  maxY: number;
+  centerX: number;
+  centerZ: number;
+  minX?: number;
+  maxX?: number;
+  minZ?: number;
+  maxZ?: number;
+};
 
 /** The extent of a mesh as a taper or twist sees it, before transformMesh. */
 export function deformFrameOf(vertices: readonly Vec3[]): DeformFrame | undefined {
@@ -240,7 +249,7 @@ export function deformFrameOf(vertices: readonly Vec3[]): DeformFrame | undefine
     if (z < minZ) minZ = z;
     if (z > maxZ) maxZ = z;
   }
-  return { minY, maxY, centerX: (minX + maxX) / 2, centerZ: (minZ + maxZ) / 2 };
+  return { minY, maxY, centerX: (minX + maxX) / 2, centerZ: (minZ + maxZ) / 2, minX, maxX, minZ, maxZ };
 }
 
 /**
@@ -394,7 +403,7 @@ export function transformMesh(mesh: MeshData, shape: WorkplaneShape, frame?: Def
     };
   }
 
-  const extent = (tapered || deformed)
+  const extent = (tapered || deformed || along)
     ? (frame ?? (mesh.vertices.length ? deformFrameOf(mesh.vertices as Vec3[]) : undefined))
     : undefined;
   // A twist needs vertices partway up to turn: cut the mesh into bands first, as the viewport does (#184).
@@ -411,7 +420,7 @@ export function transformMesh(mesh: MeshData, shape: WorkplaneShape, frame?: Def
     : (mesh.vertices as Vec3[]);
   // A slope along (slopeAlong.ts) lowers the top towards one end, after the taper and the twist, as the viewport does.
   const sloped = along
-    ? slopeMesh(local, mesh.faces as Array<[number, number, number]>, shape)
+    ? slopeMesh(local, mesh.faces as Array<[number, number, number]>, shape, frame)
     : { vertices: local, faces: mesh.faces as Array<[number, number, number]> };
   const centerY = shape.height / 2;
   const m = shapeRotationMatrix(shape).elements;
@@ -1079,7 +1088,10 @@ function rawGeometryForShape(shape: WorkplaneShape): THREE.BufferGeometry | null
         skadisDividerThickness: shape.skadisDividerThickness,
         skadisDividerHeight: shape.skadisDividerHeight,
         skadisDividerInsert: shape.skadisDividerInsert,
+        skadisInsert: shape.skadisInsert,
+        skadisNotchBoxOnly: shape.skadisNotchBoxOnly,
         skadisCompartmentWidths: shape.skadisCompartmentWidths,
+        skadisCupDiameters: shape.skadisCupDiameters,
         skadisOpenEdges: shape.skadisOpenEdges,
         skadisRailSlot: shape.skadisRailSlot,
         skadisBoardPattern: shape.skadisBoardPattern,
@@ -1162,6 +1174,9 @@ function rawGeometryForShape(shape: WorkplaneShape): THREE.BufferGeometry | null
         channelDovetailGap: shape.channelDovetailGap,
         channelBranch: shape.channelBranch,
         channelBranchLength: shape.channelBranchLength,
+        channelBranchForm: shape.channelBranchForm,
+        channelBranchAngle: shape.channelBranchAngle,
+        channelBranchOpposite: shape.channelBranchOpposite,
         bellCut: shape.bellCut,
       });
       break;
@@ -2157,26 +2172,37 @@ export function forEachImportedMeshWorldPoint(shape: WorkplaneShape, visit: (x: 
   const baseWidth = Math.max(0.001, mesh.baseWidth);
   const baseHeight = Math.max(0.001, mesh.baseHeight);
   const baseDepth = Math.max(0.001, mesh.baseDepth);
-  const matrix = new THREE.Matrix4().makeRotationFromEuler(
+  const m = new THREE.Matrix4().makeRotationFromEuler(
     new THREE.Euler(
       THREE.MathUtils.degToRad(shape.rotationX ?? 0),
       THREE.MathUtils.degToRad(meshYawDegrees(shape)),
       THREE.MathUtils.degToRad(shape.rotationZ ?? 0),
       "XYZ",
     ),
-  );
+  ).elements;
+  const m00 = m[0], m01 = m[4], m02 = m[8], e12 = m[12];
+  const m10 = m[1], m11 = m[5], m12 = m[9], e13 = m[13];
+  const m20 = m[2], m21 = m[6], m22 = m[10], e14 = m[14];
   const mirrorX = mirrorSign(shape.mirrorX);
   const mirrorY = mirrorSign(shape.mirrorY);
   const mirrorZ = mirrorSign(shape.mirrorZ);
   const centerY = shape.height / 2;
+  const tx = shape.x;
+  const elev = shape.elevation ?? 0;
+  const tz = shape.z;
   const count = Math.floor(positions.length / 9) * 9;
-  const vertex = new THREE.Vector3();
   for (let index = 0; index < count; index += 3) {
     const x = preserve ? positions[index] : positions[index] * width / baseWidth;
     const y = preserve ? positions[index + 1] : positions[index + 1] * height / baseHeight;
     const z = preserve ? positions[index + 2] : positions[index + 2] * depth / baseDepth;
-    vertex.set(x * mirrorX, (y - centerY) * mirrorY, z * mirrorZ).applyMatrix4(matrix);
-    visit(vertex.x + shape.x, vertex.y + (shape.elevation ?? 0) + centerY, vertex.z + shape.z);
+    const px = x * mirrorX;
+    const py = (y - centerY) * mirrorY;
+    const pz = z * mirrorZ;
+    visit(
+      (m00 * px + m01 * py + m02 * pz + e12) + tx,
+      (m10 * px + m11 * py + m12 * pz + e13) + elev + centerY,
+      (m20 * px + m21 * py + m22 * pz + e14) + tz,
+    );
   }
   return true;
 }
@@ -2308,9 +2334,123 @@ function importedMeshTurnedBox(shape: WorkplaneShape): Cuboid | null {
   return box;
 }
 
-/** Every corner of a body's mesh in the world: an import read in place, every other body through meshForShape. */
+/**
+ * Cached world-space AABB for an undeformed imported mesh (or an unturned, undeformed group whose visible non-thread
+ * parts all have cached imported-mesh AABBs), matching `meshForShape(shape).vertices` exactly. Returns `null` when
+ * the caller should stream vertices instead.
+ */
+export function importedMeshWorldAabb(shape: WorkplaneShape): Cuboid | null {
+  const turned = importedMeshTurnedBox(shape);
+  if (turned) {
+    const centerY = shape.height / 2;
+    return {
+      minX: turned.minX + shape.x,
+      maxX: turned.maxX + shape.x,
+      minY: turned.minY + (shape.elevation ?? 0) + centerY,
+      maxY: turned.maxY + (shape.elevation ?? 0) + centerY,
+      minZ: turned.minZ + shape.z,
+      maxZ: turned.maxZ + shape.z,
+    };
+  }
+  if (
+    !(shape.kind === "mesh" && shape.importedMesh)
+    && shape.groupedShapes?.length
+    && !shapeHasTaper(shape)
+    && !shapeHasExtrudeDeform(shape)
+    && !shapeHasAlongDeform(shape)
+    && (shape.rotationX ?? 0) === 0
+    && meshYawDegrees(shape) === 0
+    && (shape.rotationZ ?? 0) === 0
+  ) {
+    const children = groupedContentChildren(shape, false);
+    if (children.length === 0) return null;
+    let cMinX = Number.POSITIVE_INFINITY;
+    let cMaxX = Number.NEGATIVE_INFINITY;
+    let cMinY = Number.POSITIVE_INFINITY;
+    let cMaxY = Number.NEGATIVE_INFINITY;
+    let cMinZ = Number.POSITIVE_INFINITY;
+    let cMaxZ = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i];
+      if (child.kind === "thread") return null;
+      const box = importedMeshWorldAabb(child);
+      if (!box) return null;
+      if (box.minX < cMinX) cMinX = box.minX;
+      if (box.maxX > cMaxX) cMaxX = box.maxX;
+      if (box.minY < cMinY) cMinY = box.minY;
+      if (box.maxY > cMaxY) cMaxY = box.maxY;
+      if (box.minZ < cMinZ) cMinZ = box.minZ;
+      if (box.maxZ > cMaxZ) cMaxZ = box.maxZ;
+    }
+    const [sx, sy, sz] = groupedContentScale(shape, localGroupBounds(shape.groupedShapes));
+    const mirrorX = mirrorSign(shape.mirrorX);
+    const mirrorY = mirrorSign(shape.mirrorY);
+    const mirrorZ = mirrorSign(shape.mirrorZ);
+    const centerY = shape.height / 2;
+    const x0 = cMinX * sx * mirrorX;
+    const x1 = cMaxX * sx * mirrorX;
+    const y0 = (cMinY * sy - centerY) * mirrorY;
+    const y1 = (cMaxY * sy - centerY) * mirrorY;
+    const z0 = cMinZ * sz * mirrorZ;
+    const z1 = cMaxZ * sz * mirrorZ;
+    const elev = shape.elevation ?? 0;
+    return {
+      minX: Math.min(x0, x1) + shape.x,
+      maxX: Math.max(x0, x1) + shape.x,
+      minY: Math.min(y0, y1) + elev + centerY,
+      maxY: Math.max(y0, y1) + elev + centerY,
+      minZ: Math.min(z0, z1) + shape.z,
+      maxZ: Math.max(z0, z1) + shape.z,
+    };
+  }
+  return null;
+}
+
+/** Every corner of a body's mesh in the world: imports and undeformed groups read in place, every other body through meshForShape. */
 export function forEachShapeWorldPoint(shape: WorkplaneShape, visit: (x: number, y: number, z: number) => void) {
   if (forEachImportedMeshWorldPoint(shape, visit)) return;
+  if (
+    !(shape.kind === "mesh" && shape.importedMesh)
+    && shape.groupedShapes?.length
+    && !shapeHasTaper(shape)
+    && !shapeHasExtrudeDeform(shape)
+    && !shapeHasAlongDeform(shape)
+  ) {
+    const stretch = groupedContentScale(shape, localGroupBounds(shape.groupedShapes));
+    const [sx, sy, sz] = stretch;
+    const centerY = shape.height / 2;
+    const m = shapeRotationMatrix(shape).elements;
+    const m00 = m[0], m01 = m[4], m02 = m[8], e12 = m[12];
+    const m10 = m[1], m11 = m[5], m12 = m[9], e13 = m[13];
+    const m20 = m[2], m21 = m[6], m22 = m[10], e14 = m[14];
+    const tx = shape.x;
+    const elev = shape.elevation ?? 0;
+    const tz = shape.z;
+    const mirrorX = mirrorSign(shape.mirrorX);
+    const mirrorY = mirrorSign(shape.mirrorY);
+    const mirrorZ = mirrorSign(shape.mirrorZ);
+    const emitTransformed = (lx: number, ly: number, lz: number) => {
+      const px = lx * mirrorX;
+      const py = (ly - centerY) * mirrorY;
+      const pz = lz * mirrorZ;
+      visit(
+        (m00 * px + m01 * py + m02 * pz + e12) + tx,
+        (m10 * px + m11 * py + m12 * pz + e13) + elev + centerY,
+        (m20 * px + m21 * py + m22 * pz + e14) + tz,
+      );
+    };
+    const emitScaled = (cx: number, cy: number, cz: number) => emitTransformed(cx * sx, cy * sy, cz * sz);
+    const children = groupedContentChildren(shape, false);
+    for (let i = 0; i < children.length; i += 1) {
+      const child = children[i];
+      if (child.kind === "thread") {
+        forEachShapeWorldPoint(groupedThreadAtStretch(child, stretch), emitTransformed);
+      } else {
+        forEachShapeWorldPoint(child, emitScaled);
+      }
+    }
+    return;
+  }
   const vertices = meshForShape(shape).vertices;
   for (let index = 0; index < vertices.length; index += 1) visit(vertices[index][0], vertices[index][1], vertices[index][2]);
 }
@@ -2496,7 +2636,7 @@ function aabbOfShape(shape: WorkplaneShape, ofVertices: boolean): Cuboid {
   // A wrapped body covers only an arc; its box around the cylinder's axis is what
   // makes "centre on the cylinder" put it on that cylinder's wall (#106). Tipped over, that box no longer stands as the
   // body does, so its corners are turned like any other body's (Antigravity round 39, point 24.1).
-  if (shape.cylinderWrap && shape.importedMesh && !ofVertices && !shape.rotationX && !shape.rotationZ) return shapeAabb(shape);
+  if (shape.cylinderWrap && shape.importedMesh && !ofVertices && !shape.rotationX && !shape.rotationZ && hasCylinderAxisWrapBox(shape)) return shapeAabb(shape);
 
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;

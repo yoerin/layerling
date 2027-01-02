@@ -115,6 +115,14 @@
   "about": "Una derivación en T para un canal de cables o LED, hecha con el canal en U del tubo curvado.",
   "example": "Un cruce donde una tira LED se desvía a lo largo de un estante."
  },
+ "channelWye": {
+  "about": "Una bifurcación en Y para un canal de cables o LED, hecha con el canal en U del tubo curvado.",
+  "example": "Donde un mazo de cables se reparte entre dos escritorios."
+ },
+ "channelCross": {
+  "about": "Un cruce para canales de cables o LED, hecho con el canal en U del tubo curvado.",
+  "example": "Donde dos recorridos de cables se cruzan en una pared."
+ },
  "pipeFitting": {
   "about": "Codo, manguito, T o Y, con extremos hembra o macho.",
   "example": "Unir dos mangueras de aspiración de polvo."
@@ -282,6 +290,10 @@
  "energyChain": {
   "about": "Una cadena portacables impresa ya montada, enrollada en espiral.",
   "example": "Guiar los cables de un cabezal de impresión en movimiento."
+ },
+ "drawerCabinet": {
+  "about": "Una cajonera de paredes planas que se encajan, con sus cajones.",
+  "example": "Ordenar tornillos y componentes electrónicos."
  },
  "marbleTrack": {
   "about": "Un tramo de circuito de canicas.",

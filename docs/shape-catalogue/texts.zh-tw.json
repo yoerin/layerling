@@ -115,6 +115,14 @@
   "about": "用於線纜或 LED 槽的 T 形分支，由彎管的 U 形槽製成。",
   "example": "LED 燈條沿層板轉向的接合處。"
  },
+ "channelWye": {
+  "about": "用於線纜或 LED 槽的 Y 形分叉，由彎管的 U 形槽製成。",
+  "example": "一束線纜分向兩張桌子的位置。"
+ },
+ "channelCross": {
+  "about": "用於線纜或 LED 槽的十字交叉，由彎管的 U 形槽製成。",
+  "example": "兩條線纜走線在牆上交叉的位置。"
+ },
  "pipeFitting": {
   "about": "彎頭、直通、三通或 Y 形三通，兩端為承口或插口。",
   "example": "連接兩條集塵軟管。"
@@ -282,6 +290,10 @@
  "energyChain": {
   "about": "原位列印、呈螺旋狀盤繞的拖鏈。",
   "example": "導引移動列印頭的線材。"
+ },
+ "drawerCabinet": {
+  "about": "由互相插接的平板櫃壁組成的櫃子，配有合適的抽屜。",
+  "example": "分類存放螺絲和電子元件。"
  },
  "marbleTrack": {
   "about": "一段彈珠軌道。",

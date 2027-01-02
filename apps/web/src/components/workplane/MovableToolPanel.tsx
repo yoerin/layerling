@@ -37,6 +37,15 @@ export function toolPanelKeptHeight(panel: HTMLElement): number {
 }
 
 /**
+ * After Escape leaves an input inside a tool panel, move focus to the enclosing panel (`tabIndex={-1}`) instead of
+ * letting the browser drop it to `document.body`, so Tab stays inside the panel and a second Escape closes it.
+ */
+export function focusPanelAfterFieldBlur(field: HTMLElement) {
+  if (document.activeElement && document.activeElement !== document.body) return;
+  field.closest<HTMLElement>("[tabindex='-1']")?.focus({ preventScroll: true });
+}
+
+/**
  * Escape in a text field, a text box or a list leaves it, as it leaves a number field, and the next one closes the window:
  * these keep their keys from the editor, so Escape did nothing at all there. A field with an Escape of its own comes first.
  */
@@ -46,9 +55,13 @@ function leaveFieldOnEscape(event: ReactKeyboardEvent<HTMLElement>) {
   // What a field opens over the page (the list of fonts) is no part of the window, though React hands its keys on.
   if (!(field instanceof HTMLElement) || !event.currentTarget.contains(field) || !isTypingTarget(field)) return;
   if (isNonTextControl(field) && !(field instanceof HTMLSelectElement)) return;
+  const panel = event.currentTarget;
   event.preventDefault();
   markEscapeHandled(event.nativeEvent);
   field.blur();
+  if (panel.hasAttribute("tabindex") && (!document.activeElement || document.activeElement === document.body)) {
+    panel.focus({ preventScroll: true });
+  }
 }
 
 /** The keys a tool window uses itself, also where it is shown large (the tool insert). What a control inside has used already is left alone, and so is what a control opened over the page. */
@@ -62,6 +75,26 @@ export function onPanelKeyDown(event: ReactKeyboardEvent<HTMLElement>, arrowKeys
   } else if (stepFieldByArrow(event.nativeEvent)) {
     event.preventDefault();
   }
+}
+
+/**
+ * Finds the visible button that should receive focus back when a tool panel closes:
+ * a button inside a folded ribbon group, a group's overflow box, or the shape library
+ * is hidden or unmounted once picked, so focusing it drops focus to document.body.
+ */
+export function resolveReturnFocus(element: Element | null): HTMLElement | null {
+  if (!(element instanceof HTMLElement) || element === element.ownerDocument.body) return null;
+  if (element.closest(".shape-menu-panel")) {
+    return element.ownerDocument.querySelector<HTMLElement>(".shape-menu-trigger, [data-favorite-id='shapes-panel']");
+  }
+  const collapsed = element.closest<HTMLElement>(".toolbar-section[data-collapsed]");
+  if (collapsed && !element.closest("[data-collapse-trigger], [data-collapse-action]")) {
+    return collapsed.querySelector<HTMLElement>("[data-collapse-trigger]") ?? element;
+  }
+  if (element.closest("[data-more-box]")) {
+    return element.closest(".toolbar-section")?.querySelector<HTMLElement>("[data-more-trigger]") ?? element;
+  }
+  return element;
 }
 
 export type MovableHandleProps = ReturnType<typeof useMovablePanel>["handleProps"];
@@ -89,12 +122,15 @@ export function MovableToolPanel({
     const panel = panelRef.current;
     if (!panel) return;
     const active = document.activeElement;
-    const previousFocus = active instanceof HTMLElement && active !== document.body && !panel.contains(active) ? active : null;
+    const previousFocus = active instanceof HTMLElement && active !== document.body && !panel.contains(active)
+      ? (resolveReturnFocus(active) ?? active)
+      : null;
     if (!panel.contains(active)) panel.focus({ preventScroll: true });
     return () => {
       const now = document.activeElement;
-      if (previousFocus?.isConnected && (!now || now === document.body || panel.contains(now))) {
-        previousFocus.focus({ preventScroll: true });
+      if (!now || now === document.body || panel.contains(now)) {
+        const target = resolveReturnFocus(previousFocus) ?? previousFocus;
+        if (target?.isConnected) target.focus({ preventScroll: true });
       }
     };
   }, [focusOnOpen, panelRef]);
@@ -104,7 +140,7 @@ export function MovableToolPanel({
       ref={movable.panelRef}
       className={`${className} ${movable.moved ? "floating" : ""} ${movable.dragging ? "moving" : ""}`}
       style={movable.style}
-      tabIndex={focusOnOpen ? -1 : undefined}
+      tabIndex={-1}
       aria-label={ariaLabel}
       data-help-panel={ariaLabel}
       data-low={typeof maxHeight === "number" && maxHeight < LOW_PANEL_HEIGHT ? "" : undefined}

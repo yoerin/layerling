@@ -8,6 +8,7 @@ import {
   DESIGN_FOLDERS_BACKUP_ROOT,
   designPlace,
   inCustomShapesFolder,
+  isSafeBackupFolderPath,
   SETTINGS_BACKUP_FILE,
   type BackupDesign,
   type BackupDesignEntry,
@@ -29,7 +30,7 @@ export function unpackBackupFolders(bytes: Uint8Array): string[][] {
       filter: (file) => {
         if (file.name.endsWith("/") && file.name.startsWith(`${DESIGN_FOLDERS_BACKUP_ROOT}/`)) {
           const parts = file.name.split("/").filter(Boolean).slice(1);
-          if (parts.length) found.push(parts);
+          if (parts.length && isSafeBackupFolderPath(parts)) found.push(parts);
         }
         return false;
       },
@@ -100,11 +101,21 @@ export class BackupTooLargeError extends Error {
  * `Folders/` - every backup made before there were folders - comes back at the top level.
  */
 export function unpackBackup(bytes: Uint8Array, maxBytes = BACKUP_MAX_EXPANDED_BYTES): BackupDesign[] {
-  const files = unzipBoundedEntries(bytes, {
-    filter: (file) => /\.(lyl|skf|png)$/i.test(file.name) && !inCustomShapesFolder(file.name),
-    maxTotalBytes: maxBytes,
-    onTooLarge: () => new BackupTooLargeError(),
-  });
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipBoundedEntries(bytes, {
+      filter: (file) => /\.(lyl|skf|png)$/i.test(file.name) && !inCustomShapesFolder(file.name),
+      maxTotalBytes: maxBytes,
+      onTooLarge: () => new BackupTooLargeError(),
+    });
+  } catch (error) {
+    if (error instanceof BackupTooLargeError) throw error;
+    files = unzipBoundedEntries(bytes, {
+      filter: (file) => /\.(lyl|skf)$/i.test(file.name) && !inCustomShapesFolder(file.name),
+      maxTotalBytes: maxBytes,
+      onTooLarge: () => new BackupTooLargeError(),
+    });
+  }
   return Object.entries(files).filter(([path]) => /\.(lyl|skf)$/i.test(path)).map(([path, data]) => {
     const thumbnail = files[backupThumbnailPath(path)];
     return thumbnail?.length ? { ...designPlace(path), bytes: data, thumbnail } : { ...designPlace(path), bytes: data };
@@ -131,11 +142,22 @@ export function listBackupDesigns(bytes: Uint8Array): BackupDesignEntry[] {
 /** One design of a backup, with the picture of its card when the backup holds one. */
 export function readBackupDesign(bytes: Uint8Array, entry: BackupDesignEntry, maxBytes = BACKUP_MAX_EXPANDED_BYTES): BackupDesign {
   const thumbnailPath = backupThumbnailPath(entry.path);
-  const files = unzipBoundedEntries(bytes, {
-    filter: (file) => file.name === entry.path || file.name === thumbnailPath,
-    maxTotalBytes: maxBytes,
-    onTooLarge: () => new BackupTooLargeError(),
-  });
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipBoundedEntries(bytes, {
+      filter: (file) => file.name === entry.path || file.name === thumbnailPath,
+      maxTotalBytes: maxBytes,
+      onTooLarge: () => new BackupTooLargeError(),
+    });
+  } catch (error) {
+    if (error instanceof BackupTooLargeError) throw error;
+    // A damaged preview image beside the design in the backup ZIP must not block restoring the design itself.
+    files = unzipBoundedEntries(bytes, {
+      filter: (file) => file.name === entry.path,
+      maxTotalBytes: maxBytes,
+      onTooLarge: () => new BackupTooLargeError(),
+    });
+  }
   const data = files[entry.path];
   if (!data) throw new Error("The backup no longer holds that design");
   const thumbnail = files[thumbnailPath];

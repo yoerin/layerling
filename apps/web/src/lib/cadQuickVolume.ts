@@ -1,4 +1,6 @@
 import type { OcctKernel, ShapeHandle } from "occt-wasm";
+import { EdgeTable } from "@/lib/edgeTable";
+import { weldFlatScaled } from "@/lib/gridWeld";
 import { isKernelMemoryFault } from "@/lib/kernelFault";
 
 const ELEMENTARY_SURFACES: ReadonlySet<string> = new Set(["plane", "cylinder", "cone", "sphere", "torus"]);
@@ -34,7 +36,9 @@ export function quickVolume(kernel: OcctKernel, body: ShapeHandle): number {
   } finally {
     releaseHandles(kernel, faces, failed);
   }
-  if (!kinds.has("plane") || [...kinds].every((kind) => ELEMENTARY_SURFACES.has(kind))) return Math.abs(kernel.getVolume(body));
+  if ((!kinds.has("plane") || [...kinds].every((kind) => ELEMENTARY_SURFACES.has(kind))) && !(kinds.has("revolution") && hasCutTurnedCurve(kernel, body))) {
+    return Math.abs(kernel.getVolume(body));
+  }
   const meshed = meshVolume(kernel, body);
   return meshed === null ? Math.abs(kernel.getVolume(body)) : Math.abs(meshed.volume);
 }
@@ -57,36 +61,49 @@ function meshVolume(kernel: OcctKernel, body: ShapeHandle, linearDeflection = LI
     releaseHandles(kernel, [copy], failed);
   }
   if (indices.length < 12) return null;
-  const corners = new Map<string, number>();
-  const corner = new Uint32Array(positions.length / 3);
-  for (let i = 0; i < corner.length; i += 1) {
-    const key = `${Math.round(positions[i * 3] * 1e4)},${Math.round(positions[i * 3 + 1] * 1e4)},${Math.round(positions[i * 3 + 2] * 1e4)}`;
-    const known = corners.get(key);
-    corner[i] = known ?? corners.size;
-    if (known === undefined) corners.set(key, corners.size);
-  }
-  const stride = corners.size;
-  const edges = new Map<number, number>();
-  const [ox, oy, oz] = positions;
+  const { ids: corner } = weldFlatScaled(positions, 1e4);
+  const edges = new EdgeTable(indices.length);
+  const edgeCounts = new Int32Array(edges.capacity);
+  let edgeCount = 0;
+  const ox = positions[0];
+  const oy = positions[1];
+  const oz = positions[2];
   let sum = 0;
   let area = 0;
   for (let i = 0; i + 2 < indices.length; i += 3) {
-    const [ia, ib, ic] = [indices[i], indices[i + 1], indices[i + 2]];
-    const [ca, cb, cc] = [corner[ia], corner[ib], corner[ic]];
+    const ia = indices[i];
+    const ib = indices[i + 1];
+    const ic = indices[i + 2];
+    const ca = corner[ia];
+    const cb = corner[ib];
+    const cc = corner[ic];
     if (ca === cb || cb === cc || cc === ca) continue;
-    for (const [from, to] of [[ca, cb], [cb, cc], [cc, ca]] as const) {
-      const key = Math.min(from, to) * stride + Math.max(from, to);
-      edges.set(key, (edges.get(key) ?? 0) + (from < to ? 1 : -1));
-    }
-    const [a, b, c] = [ia * 3, ib * 3, ic * 3];
-    const [ax, ay, az] = [positions[a] - ox, positions[a + 1] - oy, positions[a + 2] - oz];
-    const [bx, by, bz] = [positions[b] - ox, positions[b + 1] - oy, positions[b + 2] - oz];
-    const [cx, cy, cz] = [positions[c] - ox, positions[c + 1] - oy, positions[c + 2] - oz];
+    const s0 = edges.slot(ca, cb);
+    if (edges.added) edgeCount += 1;
+    edgeCounts[s0] += ca < cb ? 1 : -1;
+    const s1 = edges.slot(cb, cc);
+    if (edges.added) edgeCount += 1;
+    edgeCounts[s1] += cb < cc ? 1 : -1;
+    const s2 = edges.slot(cc, ca);
+    if (edges.added) edgeCount += 1;
+    edgeCounts[s2] += cc < ca ? 1 : -1;
+    const a = ia * 3;
+    const b = ib * 3;
+    const c = ic * 3;
+    const ax = positions[a] - ox;
+    const ay = positions[a + 1] - oy;
+    const az = positions[a + 2] - oz;
+    const bx = positions[b] - ox;
+    const by = positions[b + 1] - oy;
+    const bz = positions[b + 2] - oz;
+    const cx = positions[c] - ox;
+    const cy = positions[c + 1] - oy;
+    const cz = positions[c + 2] - oz;
     area += Math.hypot((by - ay) * (cz - az) - (bz - az) * (cy - ay), (bz - az) * (cx - ax) - (bx - ax) * (cz - az), (bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
     sum += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
   }
-  if (!edges.size) return null;
-  for (const count of edges.values()) if (count !== 0) return null;
+  if (edgeCount === 0) return null;
+  for (let s = 0; s < edgeCounts.length; s += 1) if (edgeCounts[s] !== 0) return null;
   const box: MeshBox = { xmin: Infinity, ymin: Infinity, zmin: Infinity, xmax: -Infinity, ymax: -Infinity, zmax: -Infinity };
   for (let i = 0; i + 2 < positions.length; i += 3) {
     box.xmin = Math.min(box.xmin, positions[i]);
@@ -117,6 +134,40 @@ function hasFaceOf(kernel: OcctKernel, body: ShapeHandle, wanted: (face: ShapeHa
   }
 }
 
+const MERIDIAN_U_TOLERANCE = 1e-4;
+const MERIDIAN_SAMPLES = [0.2, 0.5, 0.8] as const;
+
+/**
+ * Whether a B-spline edge on a revolution face runs across azimuth `u` rather than along a single meridian:
+ * STEP export rewrites a revolved Bezier seam/meridian edge as a B-spline with constant `u`, where the kernel's
+ * own volume is still exact and fast.
+ */
+function isCrossMeridianSpline(kernel: OcctKernel, face: ShapeHandle, edge: ShapeHandle): boolean {
+  if (typeof kernel.curveParameters !== "function" || typeof kernel.curvePointAtParam !== "function" || typeof kernel.uvFromPoint !== "function") {
+    return true;
+  }
+  try {
+    const { first, last } = kernel.curveParameters(edge);
+    if (!Number.isFinite(first) || !Number.isFinite(last) || Math.abs(last - first) <= 1e-9) return false;
+    let baseU: number | null = null;
+    for (const frac of MERIDIAN_SAMPLES) {
+      const point = kernel.curvePointAtParam(edge, first + (last - first) * frac);
+      const { u } = kernel.uvFromPoint(face, point);
+      if (!Number.isFinite(u)) return true;
+      if (baseU === null) {
+        baseU = u;
+      } else {
+        const diff = Math.abs(u - baseU) % (2 * Math.PI);
+        if (Math.min(diff, 2 * Math.PI - diff) > MERIDIAN_U_TOLERANCE) return true;
+      }
+    }
+    return false;
+  } catch (error) {
+    if (isKernelMemoryFault(error)) throw error;
+    return true;
+  }
+}
+
 /**
  * Whether a free curve turned about an axis, as a sketched dome or vase has it, was cut by another wall: an edge of that face
  * is then a free curve of its own. What the kernel reckons over such a face takes it up to twelve seconds and can come out a
@@ -128,7 +179,7 @@ export function hasCutTurnedCurve(kernel: OcctKernel, body: ShapeHandle): boolea
     const edges = kernel.getSubShapes(face, "edge");
     let failed = false;
     try {
-      return edges.some((edge) => kernel.curveType(edge) === "bspline");
+      return edges.some((edge) => kernel.curveType(edge) === "bspline" && isCrossMeridianSpline(kernel, face, edge));
     } catch (error) {
       failed = true;
       throw error;

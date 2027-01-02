@@ -30,12 +30,13 @@ import { DEFAULT_FLAT_SPRING_TURNS, DEFAULT_FLAT_SPRING_WIRE, FLAT_SPRING_DIMENS
 import { DEFAULT_SPIRAL_SPRING_INNER, DEFAULT_SPIRAL_SPRING_TURNS, DEFAULT_SPIRAL_SPRING_WIRE, spiralSpringDimensions } from "@/lib/spiralSpringGeometry";
 import { finishingWasherLimits, finishingWasherMeasures, finishingWasherSeatDepthFor } from "@/lib/finishingWasherGeometry";
 import { normalizeScrewHoleAngle } from "@/lib/screwHoleGeometry";
-import { DEFAULT_GEAR_RIM, DEFAULT_GEAR_TEETH, gearModuleOf, gearSizeForModule, gearToothProfile, gearTypeIsRingOrRack, gearTypeIsWorm, gearUsesModule, involuteGearModule, normalizeGearCenterHoleSize, normalizeGearRim, normalizeGearTeeth, normalizeGearType, normalizeWormDiameterFactor, normalizeWormStarts, normalizeWormThroated, rackToothHeight } from "@/lib/gearGeometry";
+import { DEFAULT_GEAR_RIM, DEFAULT_GEAR_TEETH, gearModuleOf, gearSizeForModule, gearToothProfile, gearTypeIsRingOrRack, gearTypeIsWorm, gearUsesModule, involuteGearModule, minGearModule, normalizeGearCenterHoleSize, normalizeGearRim, normalizeGearTeeth, normalizeGearType, normalizeWormDiameterFactor, normalizeWormStarts, normalizeWormThroated, rackToothHeight } from "@/lib/gearGeometry";
+import { MAX_TORUS_ANGLE, MIN_TORUS_ANGLE, MIN_TORUS_EDIT_SIZE, normalizeTorusAngle } from "@/lib/torusShape";
 import { normalizeHirthTeeth, normalizeHirthToothHeight } from "@/lib/hirthGeometry";
 import { normalizeThreadProfile, THREAD_SIZES, threadSettings, threadSizeById, threadSizeFor, threadSizeSettings, threadStandardSize } from "@/lib/threadGeometry";
 import { normalizeKeyholeLip, normalizeKeyholeShank } from "@/lib/keyholeShape";
-import { hingePlan } from "@/lib/hingeGeometry";
-import { DEFAULT_SKADIS_SCREW_SIZE, DEFAULT_SKADIS_SPACER, skadisCompartmentWidthsPatch, skadisCompartmentWidthsSetting, normalizeSkadisBoard, normalizeSkadisDividers, normalizeSkadisHookCount, normalizeSkadisPart, normalizeSkadisScrewSize, normalizeSkadisScrewSpacing, normalizeSkadisSlotChamfer, normalizeSkadisSplitBed, skadisBoardHookedDepth, skadisHasSnapLock, skadisSnapLockBox, skadisTakesSnapLock, snapPegSize } from "@/lib/skadisGeometry";
+import { hingeMinOpenWidth, hingePlan } from "@/lib/hingeGeometry";
+import { DEFAULT_SKADIS_SCREW_SIZE, DEFAULT_SKADIS_SPACER, skadisHasInsert, skadisCompartmentWidthsPatch, skadisCompartmentWidthsSetting, skadisCupDiametersSetting, skadisCupRowHolder, skadisCupRowInside, skadisCupRowIsRound, skadisCupRowPatch, skadisDepthForHolder, skadisHolderDepth, normalizeSkadisBoard, normalizeSkadisDividers, normalizeSkadisHookCount, normalizeSkadisPart, normalizeSkadisScrewSize, normalizeSkadisScrewSpacing, normalizeSkadisSlotChamfer, normalizeSkadisSplitBed, skadisBoardHookedDepth, skadisHasSnapLock, skadisSnapLockBox, skadisTakesSnapLock, snapPegSize } from "@/lib/skadisGeometry";
 import { DEFAULT_SKADIS_PATTERN_RIB, normalizeSkadisPatternRib } from "@/lib/skadisBoardPattern";
 
 /**
@@ -75,7 +76,7 @@ export const MCP_SHAPE_SETTING_KEYS = [
   "starPoints", "starInnerSize", "starOuterFillet", "starInnerFillet", "starQuality",
   "heartTipFillet", "heartQuality",
   "crescentThickness", "crescentTipFillet", "crescentQuality", "sectorAngle", "sectorInnerDiameter", "sectorEndRadius",
-  "tubeBoreHole", "bellEnd", "bellDepth", "bellClearance", "channelDovetail", "channelDovetailGap", "channelBranch", "channelBranchLength", "tClipSeatWall", "hingeKnuckles", "hingeKnuckleWidth", "hingeStyle", "hingeConeSize", "hingeSnapGrip", "hingeTeardrop", "hingePinTight", "hingePinDiameter", "hingeLeafThickness", "hingeClearance", "hingePinless", "hingeAngle", "hingeScrewHoles", "hingeScrewDiameter", "hingeScrewSpacing", "hingeScrewAcross", "hingeScrewCountersink", "hingeCornerRadius", "hingeLeafStyle", "hingeScrewHead", "hingeNutWidth",
+  "tubeBoreHole", "bellEnd", "bellDepth", "bellClearance", "channelDovetail", "channelDovetailGap", "channelBranch", "channelBranchLength", "channelBranchForm", "channelBranchAngle", "channelBranchOpposite", "tClipSeatWall", "hingeKnuckles", "hingeKnuckleWidth", "hingeStyle", "hingeConeSize", "hingeSnapGrip", "hingeTeardrop", "hingePinTight", "hingePinDiameter", "hingeLeafThickness", "hingeClearance", "hingePinless", "hingeAngle", "hingeScrewHoles", "hingeScrewDiameter", "hingeScrewSpacing", "hingeScrewAcross", "hingeScrewCountersink", "hingeCornerRadius", "hingeLeafStyle", "hingeScrewHead", "hingeNutWidth",
   "gridfinityType", "gridfinityLip", "gridfinityMagnets", "gridfinityMagnetDiameter", "gridfinityMagnetHeight", "gridfinityMagnetGap", "gridfinityMagnetShape", "gridfinityHalfGrid", "gridfinityHalfAtEdge", "gridfinityHalfAtEdgeX", "gridfinityHalfAtEdgeZ", "gridfinityLargePlate", "gridfinitySwallowtail", "gridfinitySwallowtailClearance", "gridfinitySwallowtailCorners", "gridfinityTrayRim", "gridfinityClipNotches", "gridfinityClipCount", "gridfinityHalfCells", "gridfinityPuzzle", "gridfinityPuzzleSides", "gridfinityPuzzleFit", "gridfinityStrip",
   "gridfinityLabelBack", "gridfinityLabelFront", "gridfinityLabelLeft", "gridfinityLabelRight", "gridfinityLabelBackWidth", "gridfinityLabelBackLength", "gridfinityLabelBackOffset", "gridfinityLabelFrontWidth", "gridfinityLabelFrontLength", "gridfinityLabelFrontOffset", "gridfinityLabelLeftWidth", "gridfinityLabelLeftLength", "gridfinityLabelLeftOffset", "gridfinityLabelRightWidth", "gridfinityLabelRightLength", "gridfinityLabelRightOffset", "gridfinityLabelCorner", "gridfinityLabelCornerSize", "gridfinityLabelSwap", "gridfinityLabelCatch", "gridfinityLabelCatchShelf", "gridfinityLabelCatchWall", "gridfinityLabelOutsideBack", "gridfinityLabelOutsideFront", "gridfinityLabelOutsideLeft", "gridfinityLabelOutsideRight", "gridfinityLabelWedgeAngle", "gridfinityLabelWedgePullBack", "gridfinityLabelWedgePullFront", "gridfinityLabelWedgePullLeft", "gridfinityLabelWedgePullRight", "gridfinityLabelOutsideLengthBack", "gridfinityLabelOutsideLengthFront", "gridfinityLabelOutsideLengthLeft", "gridfinityLabelOutsideLengthRight", "gridfinityLabelOutsideWidthBack", "gridfinityLabelOutsideWidthFront", "gridfinityLabelOutsideWidthLeft", "gridfinityLabelOutsideWidthRight",
   "gridfinityLabelBackText", "gridfinityLabelFrontText", "gridfinityLabelLeftText", "gridfinityLabelRightText", "gridfinityLabelFont", "gridfinityLabelColor", "gridfinityLabelTextSize",
@@ -83,7 +84,7 @@ export const MCP_SHAPE_SETTING_KEYS = [
   "gridfinityCompartmentsX", "gridfinityCompartmentsZ", "gridfinityDividerThickness", "gridfinityDividerHeight", "gridfinityDividerPositionsX", "gridfinityDividerPositionsZ", "gridfinityCompartmentLabels", "gridfinityCompartmentSplits", "gridfinityOpenings", "gridfinityOpeningCorner", "gridfinityOpeningCornerSize", "gridfinityOutline",
   "knurlPattern", "knurlCount", "knurlDepth", "knurlAngle", "knurlChamfer",
   "dovetailNeckWidth", "dovetailClearance",
-  "skadisClearance", "skadisFillet", "skadisRound", "skadisPart", "skadisWall", "skadisFloor", "skadisCornerRadius", "skadisBoard", "skadisScrewHoles", "skadisScrewSpacing", "skadisScrewSize", "skadisPieceScrews", "skadisBoardHooks", "skadisBoardPattern", "skadisPatternRib", "skadisDividersX", "skadisDividersZ", "skadisDividerThickness", "skadisDividerHeight", "skadisDividerInsert", "skadisCompartmentWidths", "skadisLabel", "skadisLabelWidth", "skadisLabelHeight", "skadisLabelThickness", "skadisNotchLeft", "skadisNotchFront", "skadisNotchRight", "skadisHookEveryRow", "skadisHookMarks", "skadisHookCount", "skadisNotchWidth", "skadisNotchDepth", "skadisSlotChamfer", "skadisSplitBed", "skadisOpenEdges", "skadisRailSlot", "skadisHookStyle", "skadisArm", "skadisArmThickness", "skadisTip", "skadisOpening", "skadisForkGap", "skadisSnapLock",
+  "skadisClearance", "skadisFillet", "skadisRound", "skadisPart", "skadisWall", "skadisFloor", "skadisCornerRadius", "skadisBoard", "skadisScrewHoles", "skadisScrewSpacing", "skadisScrewSize", "skadisPieceScrews", "skadisBoardHooks", "skadisBoardPattern", "skadisPatternRib", "skadisDividersX", "skadisDividersZ", "skadisDividerThickness", "skadisDividerHeight", "skadisDividerInsert", "skadisInsert", "skadisNotchBoxOnly", "skadisCompartmentWidths", "skadisCupDiameters", "skadisLabel", "skadisLabelWidth", "skadisLabelHeight", "skadisLabelThickness", "skadisNotchLeft", "skadisNotchFront", "skadisNotchRight", "skadisHookEveryRow", "skadisHookMarks", "skadisHookCount", "skadisNotchWidth", "skadisNotchDepth", "skadisSlotChamfer", "skadisSplitBed", "skadisOpenEdges", "skadisRailSlot", "skadisHookStyle", "skadisArm", "skadisArmThickness", "skadisTip", "skadisOpening", "skadisForkGap", "skadisSnapLock",
   "loftBottomOutline", "loftTopOutline", "loftBottomWidth", "loftBottomDepth", "loftTopWidth", "loftTopDepth", "loftBottomCorner", "loftTopCorner", "loftBottomSides", "loftTopSides", "loftOffsetX", "loftOffsetZ", "loftWall", "loftTopWall", "loftBottomLip", "loftTopLip", "loftTwist", "loftTiltX", "loftTiltZ", "loftSmooth", "loftSegments", "loftSections", "loftThrough", "slotEndRatio", "coveRadius", "coveLand", "torusTubeRatio", "torusAngle", "torusRingAngle", "cylinderAngle", "boxFrame", "boxFrameX", "boxFrameY", "boxFrameZ", "boxFrameEven", "boxFrameInnerOwn", "boxFrameInnerRadius", "boxFrameInnerEach", "boxFrameInnerTop", "boxFrameInnerFront", "boxFrameInnerSide", "torusHollow", "torusWall",
   "screwHoleShaft", "screwHoleHeadDepth", "screwHoleAngle", "drillPointAngle", "cornerRelief", "flareBottom", "flareTop", "flareChamfer", "screwHoleSlot", "screwHoleRecess", "screwHoleChamfer", "screwHoleBridge", "portProfile", "portClearance",
   "cornerFillet", "polygonFlat", "polygonRoof", "topBottomFillet", "bottomFillet", "roundedBoxQuality",
@@ -969,7 +970,11 @@ export function mcpGearHirthPatch(target: WorkplaneShape, patch: Partial<Workpla
     if (sizeGiven) {
       const nextW = patch.width ?? oldWidth;
       const nextD = patch.depth ?? oldDepth;
-      return { ...cleanup, ...clampHoleIfOversized(nextW, nextD) };
+      const sizedShape = { ...nextShape, ...cleanup, width: nextW, depth: nextD, teeth: nextTeeth } as WorkplaneShape;
+      const floored = mcpGearMinSizePatch(sizedShape);
+      const finalW = floored.width ?? nextW;
+      const finalD = floored.depth ?? nextD;
+      return { ...cleanup, ...floored, ...clampHoleIfOversized(finalW, finalD) };
     }
     const changed = params.gearType !== undefined || params.gearProfile !== undefined || params.teeth !== undefined
       || params.wormDiameterFactor !== undefined || params.wormStarts !== undefined || params.wormThroated !== undefined || params.gearRim !== undefined;
@@ -1019,6 +1024,52 @@ export function mcpGearHirthPatch(target: WorkplaneShape, patch: Partial<Workpla
   return {};
 }
 
+/** Clamps a modular gear created or resized via MCP so its module never drops below `minGearModule` (0.1 mm). */
+export function mcpGearMinSizePatch(shape: WorkplaneShape): Partial<WorkplaneShape> {
+  if (shape.kind !== "gear") return {};
+  const gearType = normalizeGearType(shape.gearType);
+  const profile = gearToothProfile(shape);
+  if (gearType === "ratchet" || !gearUsesModule(profile)) return {};
+  const width = shapeWidth(shape);
+  const depth = shapeDepth(shape);
+  const minMod = minGearModule({ ...shape, width, depth });
+  const currentMod = gearModuleOf({ ...shape, width, depth });
+  if (currentMod >= minMod - 1e-9) return {};
+  const next = gearSizeForModule(minMod, { ...shape, width, depth }, shape.teeth);
+  return {
+    width: next.width,
+    depth: next.depth,
+    size: Math.max(next.width, next.depth),
+    ...(shape.centerHoleSize !== undefined
+      ? { centerHoleSize: normalizeGearCenterHoleSize(shape.centerHoleSize, next.width, next.depth, shape.toothSize, shape) }
+      : {}),
+  };
+}
+
+/** Enforces minimum outer size (0.2 mm) and tube section angle (15°) on torus create_shape / update_object via MCP. */
+export function mcpTorusLimitsPatch(target: WorkplaneShape, patch: Partial<WorkplaneShape>, params: Record<string, unknown>): Partial<WorkplaneShape> {
+  if (target.kind !== "torus") return {};
+  const out: Partial<WorkplaneShape> = {};
+  const widthAsked = params.width !== undefined || params.size !== undefined;
+  const depthAsked = params.depth !== undefined || params.size !== undefined;
+  const heightAsked = params.height !== undefined;
+  const nextW = widthAsked ? Math.max(MIN_TORUS_EDIT_SIZE, patch.width ?? shapeWidth(target)) : (patch.width ?? shapeWidth(target));
+  const nextD = depthAsked ? Math.max(MIN_TORUS_EDIT_SIZE, patch.depth ?? shapeDepth(target)) : (patch.depth ?? shapeDepth(target));
+  if (widthAsked && nextW > (patch.width ?? shapeWidth(target)) + 1e-9) out.width = nextW;
+  if (depthAsked && nextD > (patch.depth ?? shapeDepth(target)) + 1e-9) out.depth = nextD;
+  if (out.width !== undefined || out.depth !== undefined) out.size = Math.max(nextW, nextD);
+  if (heightAsked) {
+    const curH = patch.height ?? target.height;
+    if (curH < MIN_TORUS_EDIT_SIZE - 1e-9) out.height = MIN_TORUS_EDIT_SIZE;
+  }
+  if (params.torusAngle !== undefined) {
+    const raw = patch.torusAngle ?? target.torusAngle;
+    const clamped = Math.max(MIN_TORUS_ANGLE, normalizeTorusAngle(raw));
+    out.torusAngle = clamped < MAX_TORUS_ANGLE ? clamped : undefined;
+  }
+  return out;
+}
+
 /**
  * Keyhole shank slot and lip against the keyhole's resulting box (Discussion #2788), as the properties panel
  * (ShapeInspector) and create_shape (makeShapeFromAsset) clamp them: without this, update_object could store a
@@ -1030,6 +1081,17 @@ export function mcpGearHirthPatch(target: WorkplaneShape, patch: Partial<Workpla
  * unsent pin/leaf values intact so geometry clamps at build time), and clamps pin diameter /
  * leaf thickness only when sent in the same update using hingePlan's own clearance and leaf style.
  */
+/** Raises a hinge's open width (depth) to at least its knuckle diameter / leaf clearance when size changes via MCP. */
+export function mcpHingeOpenWidthPatch(shape: WorkplaneShape): Partial<WorkplaneShape> {
+  if (shape.kind !== "hinge") return {};
+  const depth = shapeDepth(shape);
+  const plan = hingePlan({ ...shape, depth });
+  const minOpen = hingeMinOpenWidth(plan.height, plan.leaf, plan.clearance, plan.lift);
+  if (depth >= minOpen - 1e-9) return {};
+  const width = shapeWidth(shape);
+  return { depth: minOpen, size: Math.max(width, minOpen) };
+}
+
 export function mcpHingeUpdatePatch(target: WorkplaneShape, patch: Partial<WorkplaneShape>, params: Record<string, unknown>): Partial<WorkplaneShape> {
   if (target.kind !== "hinge") return {};
   const out: Partial<WorkplaneShape> = {};
@@ -1063,6 +1125,9 @@ export function mcpHingeUpdatePatch(target: WorkplaneShape, patch: Partial<Workp
     if (params.hingeLeafThickness !== undefined && patch.hingeLeafThickness !== undefined) {
       if (Math.abs(plan.leaf - patch.hingeLeafThickness) > 1e-9) out.hingeLeafThickness = plan.leaf;
     }
+  }
+  if (params.height !== undefined || params.depth !== undefined || params.size !== undefined) {
+    Object.assign(out, mcpHingeOpenWidthPatch({ ...target, ...patch, ...out } as WorkplaneShape));
   }
   return out;
 }
@@ -1111,8 +1176,35 @@ export function mcpSkadisSnapLockPatch(target: WorkplaneShape, patch: Partial<Wo
 }
 
 const SKADIS_BOARD_SWITCH_KEYS = ["skadisSlotChamfer", "skadisSplitBed", "skadisScrewSpacing", "skadisScrewSize", "skadisPieceScrews", "skadisBoardHooks", "skadisOpenEdges", "skadisBoardPattern", "skadisPatternRib"] as const;
-const SKADIS_BIN_SWITCH_KEYS = ["skadisLabel", "skadisDividersX", "skadisDividersZ", "skadisDividerThickness", "skadisDividerHeight", "skadisDividerInsert", "skadisCompartmentWidths"] as const;
+const SKADIS_BIN_SWITCH_KEYS = ["skadisLabel", "skadisDividersX", "skadisDividersZ", "skadisDividerThickness", "skadisDividerHeight", "skadisDividerInsert", "skadisInsert", "skadisNotchBoxOnly", "skadisCompartmentWidths"] as const;
 const SKADIS_HOLDER_SWITCH_KEYS = ["skadisWall", "skadisFloor", "skadisNotchLeft", "skadisNotchFront", "skadisNotchRight", "skadisHookEveryRow"] as const;
+
+/**
+ * The size several Nordic Cups in a row take over the AI interface (Discussion #3303), as in the inspector: new
+ * diameters set the width and the depth, and another wall keeps the cups as wide inside. A width or depth in the same
+ * request holds; with the width alone the cups stay round. `shape` is the cup before, `patch` what changes. Null where
+ * the size stays.
+ */
+export function mcpSkadisCupRowSize(shape: WorkplaneShape, patch: Partial<WorkplaneShape>, params: Record<string, unknown>): Pick<WorkplaneShape, "width" | "depth" | "size"> | null {
+  const next = { ...shape, ...patch };
+  const before = { ...shape, width: shapeWidth(shape), depth: shapeDepth(shape) };
+  const widthAsked = params.width !== undefined || params.size !== undefined;
+  const depthAsked = params.depth !== undefined || params.size !== undefined;
+  if (widthAsked && depthAsked) return null;
+  const inside = skadisCupRowInside(before);
+  let diameters = next.skadisCupDiameters;
+  if (params.skadisCupDiameters === undefined) {
+    if (params.skadisWall === undefined || widthAsked || depthAsked || !inside || !skadisCupRowIsRound(before)) return null;
+    diameters = inside.map((cup) => cup.width).join(" ");
+  } else if (!diameters && !inside) return null;
+  let { width, depth } = skadisCupRowPatch(next, diameters, skadisHolderDepth(before.depth, before.skadisClearance));
+  if (widthAsked) {
+    width = next.width ?? width;
+    depth = skadisDepthForHolder(diameters ? skadisCupRowHolder(diameters.split(" ").map(Number), width, next.skadisWall) : width, next.skadisClearance);
+  }
+  if (depthAsked) depth = next.depth ?? depth;
+  return { width, depth, size: resizedShapeSize(width, depth) };
+}
 
 /**
  * Keeps Wall-System (Skadis) fields aligned with ShapeInspector on MCP update_object: on part switches, clears only
@@ -1139,6 +1231,7 @@ export function mcpSkadisUpdatePatch(target: WorkplaneShape, patch: Partial<Work
     if (params.skadisHookCount === undefined) clearIfPresent("skadisHookCount");
     if (part !== "board") SKADIS_BOARD_SWITCH_KEYS.forEach(clearIfPresent);
     if (part !== "rail") clearIfPresent("skadisRailSlot");
+    if (part !== "cup") clearIfPresent("skadisCupDiameters");
     if (part !== "tClipSeat") {
       clearIfPresent("tubeBoreHole");
       clearIfPresent("tClipSeatWall");
@@ -1201,16 +1294,28 @@ export function mcpSkadisUpdatePatch(target: WorkplaneShape, patch: Partial<Work
   // spaces them evenly again.
   if (params.skadisCompartmentWidths !== undefined) Object.assign(out, skadisCompartmentWidthsPatch(skadisCompartmentWidthsSetting(params.skadisCompartmentWidths, part)));
   else if (params.skadisDividersX !== undefined) clearIfPresent("skadisCompartmentWidths");
-  if (part === "bin" && (out.skadisDividersX !== undefined || params.skadisDividersX !== undefined || params.skadisDividersZ !== undefined)) {
+  if (params.skadisCupDiameters !== undefined) out.skadisCupDiameters = skadisCupDiametersSetting(params.skadisCupDiameters, part);
+  if (part === "cup" && !target.importedMesh && !target.cadBrep && !target.groupedShapes?.length) {
+    const sized = mcpSkadisCupRowSize(target, { ...patch, ...out }, params);
+    if (sized) Object.assign(out, mcpSkadisKeepingBottom(target, patch, sized));
+  }
+  if (part === "bin" && (out.skadisDividersX !== undefined || ["skadisDividersX", "skadisDividersZ", "skadisInsert", "skadisDividerInsert", "skadisNotchBoxOnly"].some((key) => params[key] !== undefined))) {
     const dx = normalizeSkadisDividers(out.skadisDividersX ?? patch.skadisDividersX ?? target.skadisDividersX);
     const dz = normalizeSkadisDividers(patch.skadisDividersZ ?? target.skadisDividersZ);
     if (dx === 0 && ("skadisDividersX" in patch || target.skadisDividersX !== undefined)) out.skadisDividersX = undefined;
     if (dz === 0 && ("skadisDividersZ" in patch || target.skadisDividersZ !== undefined)) out.skadisDividersZ = undefined;
-    if (dx + dz === 0) {
+    // Either switch takes a loose insert away, whichever of them made it; off is not stored, as in the inspector.
+    const off = params.skadisInsert === false || (params.skadisDividerInsert === false && params.skadisInsert !== true);
+    if (off) clearIfPresent("skadisInsert");
+    if (dx + dz === 0 || params.skadisDividerInsert === false || (off && params.skadisDividerInsert !== true)) clearIfPresent("skadisDividerInsert");
+    // An insert without dividers keeps the thickness and the height, which are its wall's (Discussion #3354); the notches
+    // in the box only go with the insert.
+    const loose = skadisHasInsert({ ...target, ...patch, ...out, skadisPart: part });
+    if (dx + dz === 0 && !loose) {
       clearIfPresent("skadisDividerThickness");
       clearIfPresent("skadisDividerHeight");
-      clearIfPresent("skadisDividerInsert");
     }
+    if (!loose || params.skadisNotchBoxOnly === false) clearIfPresent("skadisNotchBoxOnly");
   }
   return out;
 }

@@ -52,9 +52,9 @@ import { weldFlatOnGrid } from "@/lib/gridWeld";
 import { LOOSE_PLASTER_NAME } from "@/lib/surfaceTextureLooseBricks";
 import { flatMeshSolid, hasFlatSolid } from "@/lib/cadPlanarMesh";
 import { fromBrepSafe } from "@/lib/cadBrepSafety";
-import { hasHeavyWall } from "@/lib/cadQuickVolume";
+import { hasCutTurnedCurve, hasHeavyWall, heldByMesh } from "@/lib/cadQuickVolume";
 import { poleFaceBudget, repairedPoleFacesBrep, type PoleFaceBudget } from "@/lib/stepPoleFaces";
-import { bodiesComeBack, bodiesToReadBack, FACET_WAYS, facettedBrep, READ_BACK_BUDGET_MS } from "@/lib/stepReadBack";
+import { bodiesComeBack, FACET_WAYS, facettedBrep, READ_BACK_BUDGET_MS, readBackGroups } from "@/lib/stepReadBack";
 import { flushMove } from "@/lib/cadFlushParts";
 import { cutHoldsByMesh, hasWrittenOutWall, joinHoldsByMesh, MESH_PROOF_TOTAL_MS, type MeshProof } from "@/lib/stepMeshProof";
 import { checkedFuse, checkedHoleCut, cutHoldsWhatItShould, fuzzyCut, fuzzyJoin, joinHoldsAll, quickToShare, withoutOpenedMesh } from "@/lib/cadFuzzyCut";
@@ -745,11 +745,30 @@ function kernelBodyOf(solid: unknown): { kernel: OcctKernel; id: ShapeHandle } |
   return kernel !== null && typeof id === "number" ? { kernel, id: id as ShapeHandle } : null;
 }
 
+function canCheckCutTurnedCurve(kernel: OcctKernel): boolean {
+  return typeof kernel.getSubShapes === "function" && typeof kernel.surfaceType === "function" && typeof kernel.curveType === "function";
+}
+
+function hasCutTurnedCurveSolid(solid: unknown): boolean {
+  const body = kernelBodyOf(solid);
+  if (!body || !canCheckCutTurnedCurve(body.kernel)) return false;
+  try {
+    return hasCutTurnedCurve(body.kernel, body.id);
+  } catch (error) {
+    throwIfKernelBroken(error);
+    return false;
+  }
+}
+
 /** The volume alone. brepjs's measureVolume works out the centre of mass as well, which takes as long again. Null where the kernel cannot tell. */
-function volumeAlone(solid: unknown): number | null {
+function volumeAlone(solid: unknown, cutTurned?: boolean): number | null {
   const body = kernelBodyOf(solid);
   if (!body) return null;
   try {
+    if (cutTurned ?? (canCheckCutTurnedCurve(body.kernel) && hasCutTurnedCurve(body.kernel, body.id))) {
+      const meshed = heldByMesh(body.kernel, body.id, true);
+      if (meshed !== null) return meshed.volume;
+    }
     const volume = body.kernel.getVolume(body.id);
     return Number.isFinite(volume) ? Math.abs(volume) : null;
   } catch (error) {
@@ -879,8 +898,9 @@ function dropSpecksFromPart(brep: Brep, part: { shape: Parameters<Brep["measureV
       }
     }
     const isSpeck = (solid: (typeof solids)[number]) => {
-      if (volumeTakesLong(solid) && clearlyNoSpeck(solid)) return false;
-      const volume = volumeAlone(solid);
+      const cutTurned = hasCutTurnedCurveSolid(solid);
+      if ((volumeTakesLong(solid) || cutTurned) && clearlyNoSpeck(solid)) return false;
+      const volume = volumeAlone(solid, cutTurned);
       return volume !== null && volume < STEP_BODY_MIN_VOLUME;
     };
     const kept = solids.filter((solid) => !isSpeck(solid));
@@ -918,7 +938,7 @@ function dropSpecksFromPart(brep: Brep, part: { shape: Parameters<Brep["measureV
 /** A thread, rod, screw, nut or tapped hole as its exact body, built and placed as the CAD worker does. */
 function buildThreadBody(brep: Brep, shape: WorkplaneShape): BuildOutcome {
   const part = cadModifierThreadForShape(shape);
-  return buildPlacedBody(brep, part, (kernel) => threadPartSolid(kernel, part!, { retrySew: true }));
+  return buildPlacedBody(brep, part, (kernel) => threadPartSolid(kernel, part!, { retrySew: true, forStep: true }));
 }
 
 /** A spring as its exact body, built and placed as the CAD worker does. */
@@ -2685,7 +2705,9 @@ function withoutSpecks(brep: Brep, joined: BrepSolid): BrepSolid {
   if (solids.length < 2) return joined;
   const kept = solids.filter((solid) => {
     if (volumeTakesLong(solid)) return true;
-    const volume = volumeAlone(solid);
+    const cutTurned = hasCutTurnedCurveSolid(solid);
+    if (cutTurned && clearlyNoSpeck(solid)) return true;
+    const volume = volumeAlone(solid, cutTurned);
     return volume === null || volume >= STEP_BODY_MIN_VOLUME;
   });
   if (kept.length === 0 || kept.length === solids.length) return joined;
@@ -2772,7 +2794,7 @@ function flushBodies(brep: Brep, bodies: BrepSolid[]): { bodies: BrepSolid[]; mo
  */
 function withSeamsMerged(brep: Brep, joined: BrepSolid): BrepSolid {
   const body = kernelBodyOf(joined);
-  if (!body || volumeTakesLong(joined)) return joined;
+  if (!body || volumeTakesLong(joined) || hasCutTurnedCurveSolid(joined)) return joined;
   const { kernel, id } = body;
   let merged: BrepSolid | null = null;
   try {
@@ -2851,10 +2873,14 @@ function joinedWhole(brep: Brep, bodies: BrepSolid[], proof?: MeshProof): BrepSo
     // It may be the measuring that came out wrong: the plain one can still be right measured the other way. With more bodies
     // than joinOneByOne takes, null would leave them all apart: there two joins that hold as much bear each other out. With
     // fewer it joins them in pairs, as both joins can lose the same piece.
-    const [one, two] = [plain, checked].map((solid) => (solid ? volumeAlone(solid) : null));
-    if (checked) deleteSolid(checked);
     const count = spares.reduce((sum, id) => sum + kernel.subShapeCount(id, "solid"), 0);
-    if (count > JOIN_ONE_BY_ONE_LIMIT && one !== null && two !== null && one > 0 && Math.abs(one - two) <= 1e-6 * one + 1e-3) return plain;
+    if (count > JOIN_ONE_BY_ONE_LIMIT) {
+      const [one, two] = [plain, checked].map((solid) => (solid ? volumeAlone(solid) : null));
+      if (checked) deleteSolid(checked);
+      if (one !== null && two !== null && one > 0 && Math.abs(one - two) <= 1e-6 * one + 1e-3) return plain;
+    } else if (checked) {
+      deleteSolid(checked);
+    }
     if (fits(plain, true)) return plain;
     deleteSolid(plain);
     return null;
@@ -3132,15 +3158,27 @@ function withBodiesThatComeBack<Part extends FilePart>(brep: Brep, parts: Part[]
   const ids = parts.map((part) => kernelBodyOf(part.shape)?.id);
   if (!kernel || !ids.every((id): id is ShapeHandle => id !== undefined)) return asItWas;
   const until = performance.now() + READ_BACK_BUDGET_MS;
-  const asked = bodiesToReadBack(kernel, ids, until);
-  if (!asked.length || performance.now() > until) return asItWas;
+  const groups = readBackGroups(kernel, ids, until);
+  if (!groups.length || performance.now() > until) return asItWas;
   const comesBack = (list: Part[], text = write(list), evenUnsound = false) => bodiesComeBack(kernel, list.map((part) => kernelBodyOf(part.shape)!.id), text, evenUnsound);
-  const some = asked.map((index) => parts[index]);
-  if (comesBack(some, some.length === parts.length ? step : write(some))) return asItWas;
+  const reps = groups.map((group) => parts[group[0]]);
+  if (comesBack(reps, reps.length === parts.length ? step : write(reps))) return asItWas;
+  // When a representative fails, every body in its group is checked individually.
+  const toCheck = new Set<number>();
+  const repFailed = new Set<number>();
+  for (const group of groups) {
+    const repIndex = group[0];
+    if (performance.now() > until) break;
+    if (!kernel.isValid(ids[repIndex])) continue;
+    if (groups.length > 1 && comesBack([parts[repIndex]])) continue;
+    repFailed.add(repIndex);
+    for (const index of group) toCheck.add(index);
+  }
+  if (!toCheck.size) return asItWas;
   const leftOut: SkippedShape[] = [];
   const sure = parts.flatMap((part, index) => {
     // A body the cuts left unsound in the kernel goes in as it is: flat faces would only make the wrong body look sound.
-    if (!asked.includes(index) || performance.now() > until || !kernel.isValid(ids[index]) || (some.length > 1 && comesBack([part]))) return [part];
+    if (!toCheck.has(index) || performance.now() > until || !kernel.isValid(ids[index]) || (!repFailed.has(index) && comesBack([part]))) return [part];
     for (const way of FACET_WAYS) {
       if (performance.now() > until) return [part];
       const text = facettedBrep(kernel, ids[index], way);
@@ -3256,9 +3294,10 @@ export async function exportShapesToStep(shapes: WorkplaneShape[]): Promise<Step
   const differsCache = new WeakMap<WorkplaneShape, WeakMap<WorkplaneShape, boolean>>();
   try {
     const until = performance.now() + EXACT_EXPORT_BUDGET_MS;
-    const parts = (await buildScope(activeBrep, shapes, skipped, { until, proof: { until, left: MESH_PROOF_TOTAL_MS }, importedStepCache, energyChainCache, differsCache })).map((part) => ({
+    const parts = (await buildScope(activeBrep, shapes, skipped, { until, proof: { until, left: MESH_PROOF_TOTAL_MS }, importedStepCache, energyChainCache, differsCache })).map((part, index) => ({
       shape: toCadZUp(activeBrep, part.solid),
-      name: sanitizeStepPartName(part.name),
+      // Passing an empty name to OCCT XCAF makes the STEP writer emit its raw internal TDF label (e.g. "=>[0:1:1:2]").
+      name: sanitizeStepPartName(part.name) || `Body ${index + 1}`,
       ownName: part.name,
       kind: part.kind,
       color: part.color,

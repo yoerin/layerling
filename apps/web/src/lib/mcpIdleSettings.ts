@@ -2,15 +2,15 @@ import { bentTubeSettings } from "@/lib/bentTubeGeometry";
 import { brickHasBore, brickHasGrip, brickSettings, brickTubesAndPins } from "@/lib/brick";
 import { gridfinityLabelOutsideSlot, GRIDFINITY_MAGNET_EXTRA_DEPTH, gridfinityMagnetHole, gridfinityPlan, gridfinitySwapLabels, type GridfinityMagnetHole } from "@/lib/gridfinityGeometry";
 import { latticeTowerSettings } from "@/lib/latticeTower";
-import { lidStackNoFootFits, type LidType } from "@/lib/lidTool";
+import { lidClickBumpCountFits, lidStackNoFootFits, normalizeLidOptions, type LidOptions, type LidType } from "@/lib/lidTool";
 import { settingKinds } from "@/lib/mcpShapeSettingTable.mjs";
 import { mcpLimitNote } from "@/lib/mcpLimits";
 import { normalizeScrewHoleBridge } from "@/lib/screwHoleGeometry";
 import { normalizeShaftBoreForm } from "@/lib/shaftBore";
 import { normalizeShellGrid, shellGridMagnetHole } from "@/lib/shellGridLimits";
 import { shelfConnectorPlan } from "@/lib/shelfConnector";
-import { normalizeSkadisPart, skadisBoardHookPlaces, skadisDividerPlan } from "@/lib/skadisGeometry";
-import { channelBranchPlan, channelDovetailPlan } from "@/lib/uChannelDovetail";
+import { normalizeSkadisPart, skadisBoardHookPlaces, skadisCupRowInside, skadisDividerPlan, skadisNotches } from "@/lib/skadisGeometry";
+import { channelBranchHasSocket, channelBranchPlan, channelDovetailPlan } from "@/lib/uChannelDovetail";
 import { shapeDepth, shapeSupportsTaper, shapeWidth } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
@@ -113,13 +113,17 @@ function idleNewSettings(shape: WorkplaneShape, params: Record<string, unknown>)
     if (normalizeSkadisPart(shape.skadisPart) !== "bin") notes.push("skadisCompartmentWidths had no effect: it needs skadisPart bin.");
     else if (!skadisDividerPlan({ ...shape, width: shapeWidth(shape), depth: shapeDepth(shape) })) notes.push("skadisCompartmentWidths had no effect: the dividers do not fit in this box (every compartment needs at least 1 mm and the box enough depth and height).");
   }
+  if (shape.kind === "skadis" && typeof params.skadisCupDiameters === "string" && params.skadisCupDiameters.trim()) {
+    if (normalizeSkadisPart(shape.skadisPart) !== "cup") notes.push("skadisCupDiameters had no effect: it needs skadisPart cup.");
+    else if (!skadisCupRowInside({ ...shape, width: shapeWidth(shape), depth: shapeDepth(shape) })) notes.push("skadisCupDiameters had no effect: the cups do not fit in this width and depth (every cup needs at least 1 mm inside, also in front of the back).");
+  }
   if (shape.kind === "bentTube" && asked(params, ["channelDovetail", "channelDovetailGap"]).length) {
     const settings = bentTubeSettings(shape);
     const { mode } = channelDovetailPlan(settings);
     // The socket of a side branch carries the gap too.
-    const gap = channelBranchPlan(settings).end === "socket" ? [] : ["channelDovetailGap"];
+    const gap = channelBranchHasSocket(channelBranchPlan(settings)) ? [] : ["channelDovetailGap"];
     if (mode === "none") say(asked(params, ["channelDovetail", ...gap]), "the dovetail ends need bentTubeProfile uChannel without its lid, wide and high enough, and enough straight run at the ends (see channelDovetail)");
-    else if (mode === "end") say(asked(params, gap), "only a socket carries the gap (channelDovetail start or both, or channelBranch socket)");
+    else if (mode === "end") say(asked(params, gap), "only a socket carries the gap (channelDovetail start or both, or channelBranch socket or channelBranchOpposite socket)");
   }
   if (shape.kind === "counterbore" && given(params.screwHoleBridge)) {
     const clamped = mcpLimitNote(params, { screwHoleBridge: normalizeScrewHoleBridge(shape.screwHoleBridge, shape.height, shape.screwHoleHeadDepth, shape.kind) });
@@ -138,6 +142,10 @@ export function idleSettingNote(action: string, params: Record<string, unknown>,
   if (action === "make_lid" && !slide?.stopBumps) {
     const idle = ["slideStopBumps", "slideStopHeight"].filter((name) => given(params[name]));
     if (idle.length) return `${idle.join(", ")} had no effect: they shape the bumps of slideStops, which this lid does not have.`;
+  }
+  const lid = action === "make_lid" ? normalizeLidOptions(params as Partial<LidOptions>) : null;
+  if (lid && lid.clickBumpCount > 0 && !lidClickBumpCountFits(lid)) {
+    return "clickBumpCount had no effect: it needs clickBumps on a lid with a lip or a rim, not one that slides in or over, which has bumps of its own at its end.";
   }
   if (action === "make_lid" && on(params.stackNoFoot) && !lidStackNoFootFits({ type: (params.type ?? "plug") as LidType, stackTop: on(params.stackTop) })) {
     return "stackNoFoot had no effect: it leaves out the foot under a lid with stackTop: true, which a flat lid and the kinds without a stacking top do not have.";
@@ -204,6 +212,16 @@ export function idleSettingNote(action: string, params: Record<string, unknown>,
     ];
     if (idle.length) return `${idle.join(", ")} had no effect: this gutter has no downpipes (pipes is "none").`;
   }
+  if (action === "create_light_letters") {
+    const shape = shapes.find((candidate) => candidate.id === object?.id);
+    const form = shape?.lightLetters?.settings.form ?? (params.form === "channel" ? "channel" : "box");
+    const idle = (form === "channel"
+      ? ["depth", "cover", "coverThickness", "strip", "stripHeight", "stripPlace", "guide", "lit"]
+      : ["tube", "tubeHeight", "proud", "bend", "way", "corners", "endRoom", "cutStep", "channelFloor"]).filter((name) => given(params[name]));
+    if (idle.length) {
+      return `${idle.join(", ")} had no effect: they only apply when form is "${form === "channel" ? "box" : "channel"}".`;
+    }
+  }
   if (action === "create_shape" || action === "update_object") {
     const notes: string[] = [];
     const shape = shapes.find((candidate) => candidate.id === object?.id);
@@ -227,8 +245,16 @@ export function idleSettingNote(action: string, params: Record<string, unknown>,
         notes.push(`${wrongKind.join(", ")} had no effect: they do not apply to ${kind}.`);
       }
     }
-    if (params.skadisDividerInsert === true && shape?.kind === "skadis" && !skadisDividerPlan(shape)) {
-      notes.push("skadisDividerInsert had no effect: the insert is made of the dividers of a Nordic Box (skadisPart bin with skadisDividersX or skadisDividersZ), and this one has none, or no room for them.");
+    // A body may carry its size in `size` alone.
+    const skadis = shape?.kind === "skadis" ? { ...shape, width: shapeWidth(shape), depth: shapeDepth(shape) } : null;
+    if (params.skadisDividerInsert === true && skadis && !skadisDividerPlan(skadis)) {
+      notes.push("skadisDividerInsert had no effect: the insert is made of the dividers of a Nordic Box (skadisPart bin with skadisDividersX or skadisDividersZ; skadisInsert makes one without dividers), and this one has none, or no room for them.");
+    }
+    if (params.skadisInsert === true && skadis && !skadisDividerPlan(skadis)?.insert) {
+      notes.push("skadisInsert had no effect: it needs a Nordic Box (skadisPart bin) with room for the insert and its dividers.");
+    }
+    if (params.skadisNotchBoxOnly === true && skadis && (!skadisDividerPlan(skadis)?.insert || skadisNotches(skadis).length === 0)) {
+      notes.push("skadisNotchBoxOnly had no effect: it needs a Nordic Box with a loose insert (skadisInsert) and a grip notch (skadisNotchLeft, skadisNotchFront or skadisNotchRight).");
     }
     if (shape?.kind === "shelfConnector" && params.shelfConnectorCountersinkInside === true) {
       const plan = shelfConnectorPlan(shape);

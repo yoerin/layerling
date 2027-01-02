@@ -34,7 +34,7 @@ layerling 是一款直接在瀏覽器中執行的 3D 列印設計程式。你用
 
 ### 貼上
 
-{{ui:editor.tool.paste}}（[[Ctrl]]+[[V]]）會把用 {{ui:editor.tool.copy}} 複製的內容加入設計。{{ui:common.duplicate}} 則一步完成複製與貼上。 貼上時，每個零件會放在原位置稍旁邊一點。來自其他程式的零件可能落在離平台很遠的地方，為此設定中 {{ui:workspace.controls}} 下有 {{ui:workspace.pasteCentered}}：貼上時，這些零件會一起放到工作平面中央並落在上面。要貼上到某個位置，在那裡按右鍵並選擇 {{ui:contextMenu.pasteHere}}，或把指標指向那裡並按 [[Ctrl]]+[[Shift]]+[[V]]。各零件會一起以中心對準該位置，並立在工作平面上。啟用{{ui:inspector.snapGrid}}時，兩種方式都依格線間距放置：位於格線上的零件，其副本也位於格線上。
+{{ui:editor.tool.paste}}（[[Ctrl]]+[[V]]）會把用 {{ui:editor.tool.copy}} 複製的內容加入設計。{{ui:common.duplicate}} 則一步完成複製與貼上。 貼上時，每個零件會放回原位置，只有在該處已經有相同零件時才會把副本稍微移到旁邊。來自其他程式的零件可能落在離平台很遠的地方，為此設定中 {{ui:workspace.controls}} 下有 {{ui:workspace.pasteCentered}}：貼上時，這些零件會一起放到工作平面中央並落在上面。要貼上到某個位置，在那裡按右鍵並選擇 {{ui:contextMenu.pasteHere}}，或把指標指向那裡並按 [[Ctrl]]+[[Shift]]+[[V]]。各零件會一起以中心對準該位置，並立在工作平面上。啟用{{ui:inspector.snapGrid}}時，兩種方式都依格線間距放置：位於格線上的零件，其副本也位於格線上。
 
 ### 刪除
 
@@ -88,7 +88,7 @@ layerling 是一款直接在瀏覽器中執行的 3D 列印設計程式。你用
 
 ### 頁尾
 
-視窗底部：{{ui:dashboard.sponsor}} 通往可以贊助本專案的頁面；{{ui:dashboard.userGuide}} 開啟本指南；{{ui:dashboard.faq}} 開啟其中的常見問題頁面；{{ui:dashboard.forum}} 通往提問、分享想法與回報錯誤的地方（GitHub 上的討論區，德語使用者則是 drucktipps3d 論壇）；**Facebook** 通往那裡的使用者社群；{{ui:editor.bugReport}} 會產生一份回報錯誤用的 ZIP；**GitHub** 通往 GitHub 上的專案，版本號則會開啟版本說明。法律聲明與隱私權政策的連結，屬於你所使用的那份 layerling 的營運者。在開始頁面，{{ui:dashboard.shortcutsLink}}會開啟鍵盤快速鍵清單，版權資訊與隱私權政策位於下方的小行中，在商標說明旁邊。開始頁面上 **Facebook** 旁邊的 **Logos** 可開啟標誌、個人檔案橫幅和徽章的下載頁面。
+視窗底部：{{ui:dashboard.sponsor}} 通往可以贊助本專案的頁面；{{ui:dashboard.userGuide}} 開啟本指南；{{ui:dashboard.faq}} 開啟其中的常見問題頁面；{{ui:dashboard.forum}} 通往提問、分享想法與回報錯誤的地方（GitHub 上的討論區，德語使用者則是 drucktipps3d 論壇）；**Facebook** 通往那裡的使用者社群；{{ui:editor.bugReport}} 會產生一份回報錯誤用的 ZIP；**GitHub** 通往 GitHub 上的專案，版本號則會開啟版本說明。法律聲明與隱私權政策的連結，屬於你所使用的那份 layerling 的營運者。在開始頁面，{{ui:dashboard.shortcutsLink}}會開啟鍵盤快速鍵清單，版權資訊與隱私權政策位於下方的小行中，在商標說明旁邊。開始頁面與本指南中 **Facebook** 旁邊的 **PDFs** 可開啟七份可列印 PDF；其旁的 **Logos** 可開啟標誌、個人檔案橫幅和徽章的下載頁面。
 
 ### 專注模式
 

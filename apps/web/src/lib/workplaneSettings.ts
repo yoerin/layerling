@@ -1,4 +1,4 @@
-import { isChannelDovetailMode, MAX_CHANNEL_BRANCH_LENGTH, MAX_CHANNEL_DOVETAIL_GAP, MIN_CHANNEL_DOVETAIL_GAP, normalizeChannelBranch } from "@/lib/uChannelDovetail";
+import { channelBranchPlan, isChannelDovetailMode, MAX_CHANNEL_BRANCH_ANGLE, MAX_CHANNEL_DOVETAIL_GAP, MIN_CHANNEL_BRANCH_ANGLE, MIN_CHANNEL_DOVETAIL_GAP, normalizeChannelBranch, normalizeChannelBranchForm } from "@/lib/uChannelDovetail";
 import { sliceStartSafe } from "@/lib/exportNames";
 import {
   isBellEndMode,
@@ -1343,7 +1343,7 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
       const screwHoles = source.skadisScrewHoles ?? fallbackEntry?.skadisScrewHoles;
       entry.skadisScrewHoles = typeof screwHoles === "boolean" ? screwHoles : undefined;
       // The bin's label holder, the bin's and cup's grip notches and the hook's snap lock: off and their defaults unless set.
-      for (const key of ["skadisLabel", "skadisNotchLeft", "skadisNotchFront", "skadisNotchRight", "skadisDividerInsert", "skadisHookEveryRow", "skadisSnapLock", "skadisPieceScrews", "skadisBoardHooks"] as const) {
+      for (const key of ["skadisLabel", "skadisNotchLeft", "skadisNotchFront", "skadisNotchRight", "skadisDividerInsert", "skadisInsert", "skadisNotchBoxOnly", "skadisHookEveryRow", "skadisSnapLock", "skadisPieceScrews", "skadisBoardHooks"] as const) {
         const value = source[key] ?? fallbackEntry?.[key];
         entry[key] = typeof value === "boolean" ? value : undefined;
       }
@@ -1364,6 +1364,8 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
       const widths = normalizeSkadisCompartmentWidths(source.skadisCompartmentWidths ?? (source.skadisDividersX === undefined ? fallbackEntry?.skadisCompartmentWidths : undefined)) ?? undefined;
       entry.skadisCompartmentWidths = widths;
       if (widths) entry.skadisDividersX = widths.split(" ").length - 1;
+      // The diameters of several cups in a row (Discussion #3303); a text that is no diameters is left out, "" is one cup.
+      entry.skadisCupDiameters = normalizeSkadisCompartmentWidths(source.skadisCupDiameters ?? fallbackEntry?.skadisCupDiameters) ?? undefined;
       // The board's slot chamfer and its split for a print bed (Discussion #2478): 0 is none and not split.
       entry.skadisSlotChamfer = optionalShapeNumber(source.skadisSlotChamfer, fallbackEntry?.skadisSlotChamfer, 0, MAX_SKADIS_SLOT_CHAMFER);
       entry.skadisSplitBed = optionalShapeNumber(source.skadisSplitBed, fallbackEntry?.skadisSplitBed, 0, MAX_SKADIS_SPLIT_BED);
@@ -1425,7 +1427,21 @@ export function normalizeShapeCustomizations(value: unknown, fallback: ShapeCust
       entry.channelDovetail = dovetail === "none" ? undefined : dovetail;
       entry.channelDovetailGap = optionalShapeNumber(source.channelDovetailGap, fallbackEntry?.channelDovetailGap, MIN_CHANNEL_DOVETAIL_GAP, MAX_CHANNEL_DOVETAIL_GAP);
       entry.channelBranch = normalizeChannelBranch(source.channelBranch) ?? (source.channelBranch === undefined ? fallbackEntry?.channelBranch : undefined);
-      entry.channelBranchLength = optionalShapeNumber(source.channelBranchLength, fallbackEntry?.channelBranchLength, 0, MAX_CHANNEL_BRANCH_LENGTH);
+      const form = normalizeChannelBranchForm(source.channelBranchForm ?? fallbackEntry?.channelBranchForm);
+      entry.channelBranchForm = form === "tee" ? undefined : form;
+      entry.channelBranchAngle = optionalShapeNumber(source.channelBranchAngle, fallbackEntry?.channelBranchAngle, MIN_CHANNEL_BRANCH_ANGLE, MAX_CHANNEL_BRANCH_ANGLE);
+      const maxBranchLength = channelBranchPlan({
+        profile: "uChannel",
+        size: entry.bentTubeSize ?? 10,
+        width: entry.bentTubeProfileWidth ?? entry.bentTubeSize ?? 10,
+        wall: entry.bentTubeWall ?? 1.5,
+        segments: [],
+        lidPlay: null,
+        channelBranchForm: form,
+        channelBranchAngle: entry.channelBranchAngle,
+      }).maxBranchLength;
+      entry.channelBranchLength = optionalShapeNumber(source.channelBranchLength, fallbackEntry?.channelBranchLength, 0, maxBranchLength);
+      entry.channelBranchOpposite = normalizeChannelBranch(source.channelBranchOpposite) ?? fallbackEntry?.channelBranchOpposite;
     }
     if (kind === "text") {
       entry.text = optionalShapeText(source.text, fallbackEntry?.text, MAX_TEXT_LENGTH);

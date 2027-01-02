@@ -115,6 +115,14 @@
   "about": "Ein T-förmiger Abzweig für einen Kabel- oder LED-Kanal, aus dem U-Kanal des gebogenen Rohrs.",
   "example": "Eine Abzweigung, wo ein LED-Streifen an einem Regal abbiegt."
  },
+ "channelWye": {
+  "about": "Eine Y-förmige Gabelung für einen Kabel- oder LED-Kanal, aus dem U-Kanal des gebogenen Rohrs.",
+  "example": "Wo sich ein Kabelbündel zu zwei Schreibtischen teilt."
+ },
+ "channelCross": {
+  "about": "Eine Kreuzung für Kabel- oder LED-Kanäle, aus dem U-Kanal des gebogenen Rohrs.",
+  "example": "Wo sich zwei Kabelwege an einer Wand kreuzen."
+ },
  "pipeFitting": {
   "about": "Bogen, Muffe, T-Stück oder Y-Stück, mit Muffen oder Stutzen an den Enden.",
   "example": "Zwei Schläuche einer Staubabsaugung verbinden."
@@ -282,6 +290,10 @@
  "energyChain": {
   "about": "Eine an Ort und Stelle gedruckte Energiekette, als Spirale aufgerollt.",
   "example": "Die Kabel eines bewegten Druckkopfs führen."
+ },
+ "drawerCabinet": {
+  "about": "Ein Schrank aus flachen Wänden zum Zusammenstecken, mit passenden Schubladen.",
+  "example": "Schrauben und Elektronikteile sortieren."
  },
  "marbleTrack": {
   "about": "Ein Stück Murmelbahn.",

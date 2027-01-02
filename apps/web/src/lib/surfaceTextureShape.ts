@@ -15,6 +15,7 @@ import { PROGRAM_FILE_MISSING_EVENT } from "@/lib/newVersionWatch";
 import { cloneWorkplaneShapeSnapshot, compactEdgeTreatmentHistory, edgeTreatmentAppliedFrame, restoreShapeBeforeEdgeTreatment } from "@/lib/edgeTreatmentHistory";
 import { MIN_SHAPE_DIMENSION, cleanModelDimension, getManifoldRuntime, meshAabb, meshForShape } from "@/lib/editorMeshCore";
 import { loadedManifoldRuntime, madeToKeep } from "@/lib/manifoldHandle";
+import { bodyLocked } from "@/lib/shapeLock";
 import { t, type MessageKey } from "@/lib/i18n";
 import { createLocalId } from "@/lib/localIds";
 import {
@@ -54,7 +55,7 @@ import {
 import * as THREE from "three";
 import type { LooseBrick } from "@/lib/surfaceTextureLooseBricks";
 import { looseTileKind } from "@/lib/surfaceTextureLooseTiles";
-import type { TuftButton, TuftButtonSurface, TuftSeam, TuftStyle } from "@/lib/surfaceTextureTufted";
+import type { TuftButton, TuftButtonSurface, TuftRim, TuftSeam, TuftStyle } from "@/lib/surfaceTextureTufted";
 import { quaternionForShape, rotationPatchFromQuaternion } from "@/lib/geometryRotation";
 import { groupedShape, mergedPlainGroupMesh, needsPlainGroupMerge, restoreGroupedChildren } from "@/lib/editorBooleans";
 import { canonicalizeShape, cleanNearZero, isNonSolidShape, shapeDepth, shapeHasExtrudeDeform, shapeHasTaper, shapeWidth } from "@/lib/workplaneShapes";
@@ -189,6 +190,7 @@ export const SURFACE_TEXTURE_LABELS: {
   tiling: Record<SurfaceTextureTiling, MessageKey>;
   tuftStyle: Record<TuftStyle, MessageKey>;
   tuftSeam: Record<TuftSeam, MessageKey>;
+  tuftRim: Record<TuftRim, MessageKey>;
   tuftButton: Record<TuftButton, MessageKey>;
   /** What tufting's cushions and its buttons are covered with: the buttons have a few more. */
   tuftSurface: Record<TuftButtonSurface, MessageKey>;
@@ -303,6 +305,7 @@ export const SURFACE_TEXTURE_LABELS: {
   tiling: { repeat: "surfaceTexture.tilingRepeat", mirror: "surfaceTexture.tilingMirror", kaleidoscope: "surfaceTexture.tilingKaleidoscope", staggered: "surfaceTexture.tilingStaggered", once: "surfaceTexture.tilingOnce" },
   tuftStyle: { diamond: "surfaceTexture.tuftDiamond", square: "surfaceTexture.tuftSquare", offset: "surfaceTexture.tuftOffset", hexagon: "surfaceTexture.tuftHexagon", channels: "surfaceTexture.tuftChannels", puffer: "surfaceTexture.tuftPuffer" },
   tuftSeam: { crease: "surfaceTexture.tuftSeamCrease", flat: "surfaceTexture.tuftSeamFlat", cord: "surfaceTexture.tuftSeamCord", stitched: "surfaceTexture.tuftSeamStitched" },
+  tuftRim: { plain: "surfaceTexture.tuftRimPlain", piping: "surfaceTexture.tuftRimPiping", stitched: "surfaceTexture.tuftRimStitched" },
   tuftButton: { none: "surfaceTexture.tuftButtonNone", round: "surfaceTexture.tuftButtonRound", flat: "surfaceTexture.tuftButtonFlat", ring: "surfaceTexture.tuftButtonRing", faceted: "surfaceTexture.tuftButtonFaceted", square: "surfaceTexture.tuftButtonSquare" },
   tuftSurface: {
     smooth: "surfaceTexture.tuftSmooth",
@@ -725,40 +728,79 @@ function placedMesh(positions: ArrayLike<number>) {
 
 /**
  * The gold of a body's cracks as a part of its own: it sits in the notch of the textured body, in gold,
- * remembering whose it is - a texture made again or taken off takes it along.
+ * remembering whose it is - a texture made again or taken off takes it along. When `existing` is passed,
+ * keeps its id, name, colour, hidden/lock flags, folder, and preserved look metadata so renaming, recolouring,
+ * hiding or organizing the gold survives resize, lid changes, and texture updates.
  */
-export function surfaceTextureGoldShape(body: WorkplaneShape, positions: ArrayLike<number>, name: string): WorkplaneShape | null {
+export function surfaceTextureGoldShape(body: WorkplaneShape, positions: ArrayLike<number>, name: string, existing?: WorkplaneShape | null): WorkplaneShape | null {
   if (positions.length < 9) return null;
-  return canonicalizeShape({
-    id: createLocalId("mesh"),
-    name,
+  const fresh = canonicalizeShape({
+    id: existing ? existing.id : createLocalId("mesh"),
+    name: existing ? existing.name : name,
     kind: "mesh",
-    color: SURFACE_TEXTURE_GOLD,
+    color: existing ? existing.color : SURFACE_TEXTURE_GOLD,
     rotation: 0,
     rotationX: 0,
     rotationZ: 0,
     ...placedMesh(positions),
     surfaceFillOf: body.id,
-    hidden: body.hidden,
-    // The gold goes in the folder of its body (Antigravity round 33).
-    listFolder: body.listFolder,
+    hidden: existing ? existing.hidden : body.hidden,
+    // The gold goes in the folder of its body (Antigravity round 33), or stays in its own folder if moved.
+    listFolder: existing ? existing.listFolder : body.listFolder,
+    ...(existing?.locked ? { locked: existing.locked } : {}),
+    ...(existing?.shapeLocked ? { shapeLocked: existing.shapeLocked } : {}),
+    ...(existing?.pinnedSizes ? { pinnedSizes: existing.pinnedSizes } : {}),
+    ...(existing?.pinnedSelections ? { pinnedSelections: existing.pinnedSelections } : {}),
   });
+  return existing ? canonicalizeShape(carryPreservedShapeMetadata(existing, fresh)) : fresh;
+}
+
+export type SurfaceFillRebuild =
+  | { mode: "absent" }
+  | { mode: "locked"; existing: WorkplaneShape }
+  | { mode: "remove"; existing: WorkplaneShape }
+  | { mode: "update"; existing: WorkplaneShape; gold: WorkplaneShape };
+
+/**
+ * Decides how an existing crack-gold filler (`surfaceFillOf === bodyId`) should follow a rebuilt/re-textured body:
+ * - Absent (deleted by user): never recreates it.
+ * - Locked (`locked` or `shapeLocked`): leaves it untouched and locked.
+ * - Unlocked with fresh fill positions: rebuilds in-place preserving id, name, colour, hidden state, and metadata.
+ * - Unlocked without fill positions: removes the stale filler.
+ */
+export function updatedSurfaceFillForRebuild(
+  shapes: readonly WorkplaneShape[],
+  bodyId: string,
+  textured: WorkplaneShape,
+  fill: ArrayLike<number> | undefined,
+  defaultName: string,
+): SurfaceFillRebuild {
+  const existing = shapes.find((shape) => shape.surfaceFillOf === bodyId);
+  if (!existing) return { mode: "absent" };
+  if (bodyLocked(existing)) return { mode: "locked", existing };
+  const gold = fill && fill.length >= 9 ? surfaceTextureGoldShape(textured, fill, defaultName, existing) : null;
+  return gold ? { mode: "update", existing, gold } : { mode: "remove", existing };
 }
 
 /**
  * The scene with a body in place of the one with this id (textured anew, or the texture taken off), and the gold of
- * its cracks: the gold made before gives way, new gold (if any) comes in after the body.
+ * its cracks: when `gold` updates an existing filler under the same id, it replaces it in place; otherwise old gold
+ * gives way and new gold (if any) comes in after the body.
  */
 export function sceneWithSurfaceBody(shapes: readonly WorkplaneShape[], id: string, body: WorkplaneShape, gold: WorkplaneShape | null) {
+  const replaceInPlace = Boolean(gold && shapes.some((shape) => shape.surfaceFillOf === id && shape.id === gold.id));
   const out: WorkplaneShape[] = [];
   for (const shape of shapes) {
-    if (shape.surfaceFillOf === id) continue;
+    if (shape.surfaceFillOf === id) {
+      if (replaceInPlace && gold && shape.id === gold.id) out.push(gold);
+      continue;
+    }
     if (shape.id !== id) {
       out.push(shape);
       continue;
     }
     out.push(body);
-    if (gold) out.push(gold);
+    if (gold && !replaceInPlace) out.push(gold);
   }
   return out;
 }
@@ -957,14 +999,103 @@ export function surfaceTextureResultShape(
   return surfaceTexturedShape(source, outcome.positions, settings, createdAt, layers);
 }
 
+type QueuedSurfaceJob = {
+  requestId: number;
+  positions: Float64Array;
+  settings: SurfaceTextureSettings;
+  maxTriangles?: number;
+  signal?: AbortSignal;
+  resolve: (outcome: SurfaceTextureOutcome) => void;
+  reject: (error: Error) => void;
+  timer: number | null;
+  stopListening: () => void;
+};
+
 let worker: Worker | null = null;
 let workerDisabled = false;
 let workerHeardFrom = false;
 let requestCounter = 0;
-const pending = new Map<number, { resolve: (outcome: SurfaceTextureOutcome) => void; reject: (error: Error) => void; timer: number }>();
+/** The single job currently computing in the worker; waiting jobs keep their intact buffers in `queue`. */
+let active: QueuedSurfaceJob | null = null;
+const queue: QueuedSurfaceJob[] = [];
 
 /** How long a texture may take before the editor gives up on it. */
 const SURFACE_TEXTURE_TIMEOUT_MS = 120_000;
+
+function surfaceTextureAbortError() {
+  return Object.assign(new Error("The surface texture was cancelled"), { name: "AbortError" });
+}
+
+function terminateWorker() {
+  worker?.terminate();
+  worker = null;
+  workerHeardFrom = false;
+}
+
+function clearJobTimer(job: QueuedSurfaceJob) {
+  if (job.timer !== null) {
+    window.clearTimeout(job.timer);
+    job.timer = null;
+  }
+}
+
+function dispatchNext() {
+  while (!active && queue.length > 0) {
+    const job = queue.shift()!;
+    if (job.signal?.aborted) {
+      job.stopListening();
+      job.reject(surfaceTextureAbortError());
+      continue;
+    }
+    if (workerDisabled || typeof Worker === "undefined" || typeof window === "undefined") {
+      job.stopListening();
+      try {
+        job.resolve(textureSurfacePositions(job.positions, job.settings, job.maxTriangles));
+      } catch (error) {
+        job.reject(error instanceof Error ? error : new Error(String(error)));
+      }
+      continue;
+    }
+    let target: Worker;
+    try {
+      target = ensureWorker();
+    } catch {
+      job.stopListening();
+      try {
+        job.resolve(textureSurfacePositions(job.positions, job.settings, job.maxTriangles));
+      } catch (error) {
+        job.reject(error instanceof Error ? error : new Error(String(error)));
+      }
+      continue;
+    }
+    active = job;
+    job.timer = window.setTimeout(() => {
+      if (active !== job) return;
+      clearJobTimer(job);
+      job.stopListening();
+      active = null;
+      // The worker is still at it and would keep every later texture waiting behind it: end it, and start a fresh one for queued jobs.
+      terminateWorker();
+      job.reject(new Error("The surface texture took too long"));
+      dispatchNext();
+    }, SURFACE_TEXTURE_TIMEOUT_MS);
+    const request: SurfaceTextureWorkerRequest = {
+      requestId: job.requestId,
+      positions: job.positions,
+      settings: job.settings,
+      ...(job.maxTriangles ? { maxTriangles: job.maxTriangles } : {}),
+    };
+    try {
+      target.postMessage(request, [job.positions.buffer]);
+      return;
+    } catch (error) {
+      clearJobTimer(job);
+      job.stopListening();
+      active = null;
+      job.reject(error instanceof Error ? error : new Error(String(error)));
+    }
+  }
+}
 
 function ensureWorker() {
   if (worker) return worker;
@@ -972,14 +1103,24 @@ function ensureWorker() {
   workerHeardFrom = false;
   const failWorker = () => {
     if (worker !== next) return;
-    pending.forEach((entry) => {
-      window.clearTimeout(entry.timer);
-      entry.reject(new Error("The surface texture worker stopped"));
-    });
-    pending.clear();
-    next.terminate();
-    worker = null;
-    workerHeardFrom = false;
+    terminateWorker();
+    if (active) {
+      const failed = active;
+      active = null;
+      clearJobTimer(failed);
+      failed.stopListening();
+      failed.reject(new Error("The surface texture worker stopped"));
+    }
+    if (workerDisabled) {
+      const waiting = queue.splice(0, queue.length);
+      waiting.forEach((entry) => {
+        clearJobTimer(entry);
+        entry.stopListening();
+        entry.reject(new Error("The surface texture worker stopped"));
+      });
+    } else {
+      dispatchNext();
+    }
   };
   next.onmessage = (event: MessageEvent<SurfaceTextureWorkerResponse>) => {
     if (worker !== next) return;
@@ -992,12 +1133,14 @@ function ensureWorker() {
       }
       return;
     }
-    const entry = pending.get(event.data.requestId);
-    if (!entry) return;
-    window.clearTimeout(entry.timer);
-    pending.delete(event.data.requestId);
+    if (!active || active.requestId !== event.data.requestId) return;
+    const entry = active;
+    active = null;
+    clearJobTimer(entry);
+    entry.stopListening();
     if ("error" in event.data) entry.reject(new Error(event.data.error));
     else entry.resolve({ positions: event.data.positions, stats: event.data.stats, fill: event.data.fill, part: event.data.part, under: event.data.under });
+    dispatchNext();
   };
   next.onerror = (event) => {
     event?.preventDefault?.();
@@ -1017,15 +1160,18 @@ function ensureWorker() {
 
 /** Terminates the surface texture worker when no job is pending so its cached images are freed. */
 export function releaseIdleSurfaceTextureWorker() {
-  if (pending.size > 0 || !worker) return false;
-  worker.terminate();
-  worker = null;
-  workerHeardFrom = false;
+  if (active || queue.length > 0 || !worker) return false;
+  terminateWorker();
   return true;
 }
 
-/** Texture a body's triangles on the worker; where none can run, right here. */
-export function textureSurfaceOffThread(positions: Float64Array, settings: SurfaceTextureSettings, maxTriangles?: number): Promise<SurfaceTextureOutcome> {
+/**
+ * Texture a body's triangles on the worker; where none can run, right here.
+ * When `signal` aborts, a waiting job is dropped quietly and an active worker is terminated immediately so no CPU is
+ * spent on an unneeded design while still-needed queued jobs run next on a fresh worker with intact buffers.
+ */
+export function textureSurfaceOffThread(positions: Float64Array, settings: SurfaceTextureSettings, maxTriangles?: number, signal?: AbortSignal): Promise<SurfaceTextureOutcome> {
+  if (signal?.aborted) return Promise.reject(surfaceTextureAbortError());
   const onPage = () => {
     try {
       return Promise.resolve(textureSurfacePositions(positions, settings, maxTriangles));
@@ -1034,38 +1180,40 @@ export function textureSurfaceOffThread(positions: Float64Array, settings: Surfa
     }
   };
   if (workerDisabled || typeof Worker === "undefined" || typeof window === "undefined") return onPage();
-  let target: Worker;
-  try {
-    target = ensureWorker();
-  } catch {
-    return onPage();
-  }
   const requestId = ++requestCounter;
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      pending.delete(requestId);
-      reject(new Error("The surface texture took too long"));
-      // The worker is still at it and would keep every later texture waiting behind it until each of them ran out of
-      // time as well: it is ended, and the next texture starts a new one. What else it was to do went with it.
-      target.terminate();
-      if (worker === target) {
-        worker = null;
-        workerHeardFrom = false;
-        pending.forEach((entry) => {
-          window.clearTimeout(entry.timer);
-          entry.reject(new Error("The surface texture worker stopped"));
-        });
-        pending.clear();
-      }
-    }, SURFACE_TEXTURE_TIMEOUT_MS);
-    pending.set(requestId, { resolve, reject, timer });
-    const request: SurfaceTextureWorkerRequest = { requestId, positions, settings, ...(maxTriangles ? { maxTriangles } : {}) };
-    try {
-      target.postMessage(request, [positions.buffer]);
-    } catch (error) {
-      window.clearTimeout(timer);
-      pending.delete(requestId);
-      reject(error instanceof Error ? error : new Error(String(error)));
+    const job: QueuedSurfaceJob = {
+      requestId,
+      positions,
+      settings,
+      maxTriangles,
+      signal,
+      resolve,
+      reject,
+      timer: null,
+      stopListening: () => undefined,
+    };
+    if (signal) {
+      const onAbort = () => {
+        job.stopListening();
+        if (active === job) {
+          clearJobTimer(job);
+          active = null;
+          terminateWorker();
+          reject(surfaceTextureAbortError());
+          dispatchNext();
+          return;
+        }
+        const at = queue.indexOf(job);
+        if (at >= 0) {
+          queue.splice(at, 1);
+          reject(surfaceTextureAbortError());
+        }
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      job.stopListening = () => signal.removeEventListener("abort", onAbort);
     }
+    queue.push(job);
+    dispatchNext();
   });
 }

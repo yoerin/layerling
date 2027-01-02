@@ -539,6 +539,16 @@ export function deformsAboutOrigin(shape: WorkplaneShape["kind"] | Pick<Workplan
   return false;
 }
 
+/**
+ * Whether a wrapped body's box is still centred on the cylinder's axis (#106, #987), so aligning, snapping and
+ * measuring use that box rather than the arc the mesh covers. False once a CAD step (`shapeFromCadMesh`) or mesh
+ * offset has re-centred the mesh onto its own arc bounding box (`cylinderWrap.recentered`, or `cadBrepFrame` in
+ * older saved designs).
+ */
+export function hasCylinderAxisWrapBox(shape: Pick<WorkplaneShape, "cylinderWrap" | "cadBrepFrame">): boolean {
+  return Boolean(shape.cylinderWrap && !shape.cylinderWrap.recentered && !shape.cadBrepFrame);
+}
+
 export function shapeHasExtrudeDeform(shape: WorkplaneShape) {
   if (!shapeSupportsExtrudeDeform(shape.kind)) return false;
   return Math.abs(shape.extrudeTwist ?? 0) > 1e-6 || Math.abs(shape.extrudeTopOffsetX ?? 0) > 1e-6 || Math.abs(shape.extrudeTopOffsetZ ?? 0) > 1e-6;
@@ -1637,6 +1647,9 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.channelDovetailGap === b.channelDovetailGap &&
     a.channelBranch === b.channelBranch &&
     a.channelBranchLength === b.channelBranchLength &&
+    a.channelBranchForm === b.channelBranchForm &&
+    a.channelBranchAngle === b.channelBranchAngle &&
+    a.channelBranchOpposite === b.channelBranchOpposite &&
     (a.bellCut === b.bellCut || (Boolean(a.bellCut) && Boolean(b.bellCut) && a.bellCut!.end === b.bellCut!.end && a.bellCut!.pipeRadius === b.bellCut!.pipeRadius && a.bellCut!.bellRadius === b.bellCut!.bellRadius && a.bellCut!.coneStart === b.bellCut!.coneStart && a.bellCut!.coneEnd === b.bellCut!.coneEnd)) &&
     a.tClipSeatWall === b.tClipSeatWall &&
     a.washer === b.washer &&
@@ -1807,7 +1820,10 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.skadisDividerThickness === b.skadisDividerThickness &&
     a.skadisDividerHeight === b.skadisDividerHeight &&
     a.skadisDividerInsert === b.skadisDividerInsert &&
+    a.skadisInsert === b.skadisInsert &&
+    a.skadisNotchBoxOnly === b.skadisNotchBoxOnly &&
     a.skadisCompartmentWidths === b.skadisCompartmentWidths &&
+    a.skadisCupDiameters === b.skadisCupDiameters &&
     a.skadisOpenEdges === b.skadisOpenEdges &&
     a.skadisRailSlot === b.skadisRailSlot &&
     a.skadisBoardPattern === b.skadisBoardPattern &&
@@ -2168,8 +2184,10 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     a.knurlChamfer === b.knurlChamfer &&
     a.cylinderWrap?.inward === b.cylinderWrap?.inward &&
     a.cylinderWrap?.fullCircle === b.cylinderWrap?.fullCircle &&
+    a.cylinderWrap?.recentered === b.cylinderWrap?.recentered &&
     JSON.stringify(a.surfaceTexture ?? null) === JSON.stringify(b.surfaceTexture ?? null) &&
     JSON.stringify(a.surfaceTextureLayers ?? null) === JSON.stringify(b.surfaceTextureLayers ?? null) &&
+    Boolean(a.surfacePatternPair) === Boolean(b.surfacePatternPair) &&
     a.surfaceTextureMask === b.surfaceTextureMask &&
     a.keepShapeZone === b.keepShapeZone &&
     a.surfaceFillOf === b.surfaceFillOf &&
@@ -2222,6 +2240,7 @@ export function workplaneShapesEqual(a: WorkplaneShape, b: WorkplaneShape) {
     JSON.stringify(a.linearCarriage ?? null) === JSON.stringify(b.linearCarriage ?? null) &&
     JSON.stringify(a.foldingHandle ?? null) === JSON.stringify(b.foldingHandle ?? null) &&
     JSON.stringify(a.frenchCleat ?? null) === JSON.stringify(b.frenchCleat ?? null) &&
+    JSON.stringify(a.drawerCabinet ?? null) === JSON.stringify(b.drawerCabinet ?? null) &&
     JSON.stringify(a.energyChain ?? null) === JSON.stringify(b.energyChain ?? null) &&
     JSON.stringify(a.energyChainPart ?? null) === JSON.stringify(b.energyChainPart ?? null) &&
     JSON.stringify(a.toolInsert ?? null) === JSON.stringify(b.toolInsert ?? null) &&
