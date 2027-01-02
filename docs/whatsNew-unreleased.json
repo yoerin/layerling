@@ -1,1 +1,27 @@
-[]
+[
+  {
+    "topic": {
+      "en": "More from the shapes you know",
+      "de": "Mehr aus bekannten Formen",
+      "da": "Mere ud af kendte former"
+    },
+    "title": {
+      "en": "Surface texture: loose roof tiles",
+      "de": "Oberflächentextur: lose Dachziegel",
+      "da": "Overfladetekstur: løse tagsten"
+    },
+    "body": {
+      "en": "A roof with a few tiles missing, or one still being laid? On slate, S-tiles and beaver tails, “Loose tiles” makes every tile a body of its own, as “Loose bricks” does with bricks. Open the bundle to move, colour or delete single tiles.\n\nThe tiles are cut to fit at the ridge and round chimneys and dormers. Pieces too small to print are left out. First switch on “Pattern as its own part”.",
+      "de": "Ein Dach, auf dem ein paar Ziegel fehlen oder das gerade erst gedeckt wird? Bei Schiefer, Hohlpfannen und Biberschwanz macht „Lose Dachziegel“ jeden Dachziegel zu einem eigenen Körper, so wie „Lose Ziegel“ bei Mauern. Öffne das Bündel, um einzelne zu verschieben, zu färben oder zu löschen.\n\nAm First und rund um Schornsteine und Gauben sind die Dachziegel passend geschnitten. Stücke, die zum Drucken zu klein sind, entfallen. Schalte zuerst „Muster als eigenes Teil“ ein.",
+      "da": "Et tag, hvor der mangler et par tagsten, eller et, der er ved at blive lagt? Ved skifer, S-tagsten og bæverhaler gør “Løse tagsten” hver tagsten til et selvstændigt legeme, ligesom “Løse mursten” gør med mursten. Åbn bundtet for at flytte, farve eller slette enkelte tagsten.\n\nTagstenene er skåret til ved rygningen og rundt om skorstene og kviste. Stykker, der er for små til at printe, udelades. Slå først “Mønster som en selvstændig del” til."
+    },
+    "image": {
+      "file": "loose-tiles.jpg",
+      "width": 1200,
+      "height": 500
+    },
+    "guide": {
+      "chapter": "shapes"
+    }
+  }
+]

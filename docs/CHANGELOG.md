@@ -6,6 +6,8 @@ code still carries it - so a lower number further down is older, not newer.
 
 ## Unreleased
 
+- **Surface texture: loose roof tiles (Discussion #3132):** On a roof of slate, S-tiles or beaver tails with **Pattern as its own part** on, **Loose tiles** makes every tile an exact body of its own, as **Loose bricks** does with bricks. Move, colour or take out single tiles, for a damaged roof or one half laid. The tiles are cut to fit at the ridge, at hips and round a chimney or a dormer, also one glued on as a building part; none lies in another, and pieces too small to print are left out. There are no ridge or hip tiles. A body takes up to 500 of them, of slate 1500; if there would be more, the editor says how many and lays none. If some were changed by hand, it asks before it lays them anew. AI assistants use **roofLoose** in **texture_surface**, which refuses settings that do nothing to loose tiles.
+
 ## 2.1.0
 
 - **Printable PDFs in 28 languages, on a page of their own:** Six new PDFs join the shape catalogue: **Tools, Settings & Shortcuts**, a two-page shortcut and mouse card, 3D printing and clearances, sketch mode, a quick start for beginners and schools, and standard parts with their sizes. They are written from the program's own texts and values, so they match the version in use. The page is linked as **PDFs** in the footer of the start page and of the user guide and found by the command search; the settings and the keyboard shortcuts have a button for theirs. Every PDF opens in a new tab, from the user guide as well.
