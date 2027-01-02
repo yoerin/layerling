@@ -1,6 +1,6 @@
 "use client";
 
-import { offersSmoothLoft } from "@/lib/sketchLoft";
+import { offersLoftSmoothness, offersSmoothLoft } from "@/lib/sketchLoft";
 import { SOLID_COLORS } from "@/lib/solidColors";
 import { DEFAULT_WORKPLANE_WORKSPACE } from "@/lib/workplaneSettings";
 import { displayY, displayYTurn, insideZ, insideZTurn } from "@/lib/displayAxes";
@@ -105,6 +105,8 @@ import {
   MAX_THREAD_DIAMETER,
   THREAD_DIAMETER_SLIDER_MAX,
   MAX_THREAD_QUALITY,
+  threadQualityFollowsSize,
+  threadQualityForDiameter,
   MIN_THREAD_CLEARANCE,
   MIN_THREAD_DIAMETER,
   MIN_THREAD_QUALITY,
@@ -873,7 +875,7 @@ import { boundsForShapes, meshAabb } from "@/lib/editorMeshCore";
 import { drawnWithManifold, madeToKeep, manifoldFaults, manifoldRevision, measuredForView } from "@/lib/manifoldHandle";
 import { undersideOffsetFromBox } from "@/lib/positionUnderside";
 import { MAX_BUILD_PLATES, plateMiddleOfShapes, plateOffsetOfShape, plateOffsetZOfShape } from "@/lib/buildPlates";
-import { cleanRotationDegrees, isNonSolidShape, normalizeGroupResize, resizedShapeSize, shapeDepth, shapeHasExtrudeDeform, shapeHasTaper, shapeLocalOffset, shapeOverallFootprintDimensions, shapeSupportsTaper, shapeTaperDimensions, shapeWidth, shapeWithParametricSource } from "@/lib/workplaneShapes";
+import { cleanRotationDegrees, isNonSolidShape, normalizeGroupResize, resizedShapeSize, shapeDepth, shapeHasExtrudeDeform, shapeHasTaper, shapeLocalOffset, shapeOverallFootprintDimensions, shapeSupportsTaper, shapeTaperDimensions, shapeWidth, shapeWithParametricSource, coneMadeRoundPatch, coneNeedsMakingRound } from "@/lib/workplaneShapes";
 import { shapeBeforeEdgeTreatments, tubeBeforeEdgeTreatments } from "@/lib/edgeTreatmentHistory";
 import { edgeHistoryLabel } from "@/lib/edgeHistoryLabel";
 import { MAX_SKETCH_REVOLVE_TURNS, normalizeSketchRevolveSettings } from "@/lib/sketchRevolve";
@@ -949,7 +951,7 @@ import { DEFAULT_TAPER_DIMENSION_MAX, MAX_HIGH_RESOLUTION_SIDES, MAX_HIGH_RESOLU
 import { printerPresetById } from "@/lib/printBed";
 import { maxSideDrop, narrowBothEnds, narrowCrossWidth, narrowEndWidth, normalizeNarrowStart, normalizeSlopeCurve, normalizeSlopeFrom, normalizeSlopeSide, shapeHasNarrow, shapeHasSideDrop, shapeHasSlope, shapeSupportsNarrow, shapeSupportsSlope, SLOPE_MIN_END, slopeAlongWidth, slopeEndHeight, slopeSidesFor } from "@/lib/slopeAlong";
 import { DEFAULT_TAG_CABLE_DIAMETER, DEFAULT_TAG_CABLE_GRIP, MAX_TAG_CABLE_DIAMETER, MIN_TAG_CABLE_DIAMETER, maxTagCableGrip, minTagCableGrip, normalizeTagCable, tagCableOpening, tagCableThickness } from "@/lib/tagCable";
-import type { BlendDetail, TagCable, TextLogo, BentTubeInnerProfile, BentTubeProfile, GearType, GridfinityCompartmentLabel, GridfinityType, GridSize, MeasurementAccuracy, ShapeCustomization, SketchProfile, SketchStroke, SketchStrokeAlign, SketchStrokeJoin, TextEdgeSide, ThreadDrive, ThreadHead, ThreadProfile, ThreadRole, WorkplaneShape, WorkplaneWorkspaceSettings, TagBack } from "@/types/layerling";
+import type { BlendDetail, TagCable, TextLogo, BentTubeInnerProfile, BentTubeProfile, GearType, GridfinityCompartmentLabel, GridfinityType, GridSize, MeasurementAccuracy, ShapeCustomization, SketchProfile, SketchSmoothness, SketchStroke, SketchStrokeAlign, SketchStrokeJoin, TextEdgeSide, ThreadDrive, ThreadHead, ThreadProfile, ThreadRole, WorkplaneShape, WorkplaneWorkspaceSettings, TagBack } from "@/types/layerling";
 import { selectWholeValue } from "@/lib/numberField";
 import { formulaMatchesValue, formulaToRemember, withFieldFormula, type FieldFormulas } from "@/lib/fieldFormulas";
 import { useKeptColors, useRecentColors } from "@/lib/recentColors";
@@ -3920,14 +3922,6 @@ function getShapePropertiesWithAppLimits(
   };
   const setWidth = (value: number) => onUpdate(widthPatch(value), { resizeAxis: "width" });
   const setDepth = (value: number) => onUpdate(depthPatch(value), { resizeAxis: "depth" });
-  const setConeWidth = (value: number) => {
-    const patch = widthPatch(value);
-    // A cone on its tip (base radius 0, from MCP or a script) stays on its tip, and its top, the only circle it has,
-    // follows the width as it does at the handles.
-    patch.baseRadius = shape.baseRadius === 0 ? 0 : Math.max(MIN_SHAPE_SIZE / 2, (patch.width ?? baseWidth) / 2);
-    if (shape.baseRadius === 0 && shape.topRadius !== undefined) patch.topRadius = shape.topRadius * ((patch.width ?? baseWidth) / Math.max(MIN_SHAPE_SIZE, baseWidth));
-    onUpdate(patch, { resizeAxis: "width" });
-  };
   // One diameter, both ways: a tapered round body's taper scales in width and depth alike, or it went oval.
   const roundPatch = (value: number): Partial<WorkplaneShape> => {
     const patch = { ...depthPatch(value), ...widthPatch(value) };
@@ -3987,6 +3981,21 @@ function getShapePropertiesWithAppLimits(
   if (shape.sketchProfile) {
     return [
       ...sketchFillProperties(shape.sketchProfile, onUpdate),
+      ...(shape.cadBrep
+        ? [{
+            type: "select" as const,
+            id: "sketchSmoothness",
+            label: t("prop.revolveSmoothness"),
+            value: shape.sketchSmoothness ?? "standard",
+            options: [
+              { value: "standard", label: t("prop.revolveSmoothnessStandard") },
+              { value: "fine", label: t("prop.revolveSmoothnessFine") },
+              { value: "extraFine", label: t("prop.revolveSmoothnessExtraFine") },
+            ],
+            hint: t("prop.revolveSmoothnessHint"),
+            onChange: (value: string) => onUpdate({ sketchSmoothness: value === "fine" || value === "extraFine" ? value : undefined }),
+          }]
+        : []),
       { id: "length", label: t("prop.length"), value: depth, min: MIN_SHAPE_SIZE, max: 160, onChange: setDepth },
       { id: "width", label: t("prop.width"), value: width, min: MIN_SHAPE_SIZE, max: 160, onChange: setWidth },
       { id: "height", label: t("prop.height"), value: shape.height, min: MIN_SHAPE_SIZE, max: 160, onChange: setHeight },
@@ -9903,9 +9912,28 @@ function getShapePropertiesWithAppLimits(
             ? { hint: t("prop.coneTopRadiusHint") }
             : {}),
       },
-      { id: "baseRadius", label: t("prop.baseRadius"), value: shape.baseRadius ?? baseWidth / 2, min: MIN_SHAPE_SIZE / 2, max: 80, onChange: setBaseRadius },
-      { id: "length", label: t("prop.length"), value: depth, min: MIN_SHAPE_SIZE, max: 160, onChange: setDepth },
-      { id: "width", label: t("prop.width"), value: width, min: MIN_SHAPE_SIZE, max: 160, onChange: setConeWidth },
+      {
+        id: "baseRadius",
+        label: t("prop.baseRadius"),
+        value: shape.baseRadius ?? baseWidth / 2,
+        min: MIN_SHAPE_SIZE / 2,
+        max: 80,
+        onChange: setBaseRadius,
+        // An oval cone, or one with a taper of its own from an older design, does not look like its radii: one button
+        // makes it round, as large as it is seen.
+        ...(coneNeedsMakingRound(shape)
+          ? {
+              warning: t("prop.coneMakeRoundHint"),
+              after: (disabled: boolean) => (
+                <button className="inspector-action-button" type="button" disabled={disabled} data-testid="cone-make-round" onClick={() => onUpdate(coneMadeRoundPatch(shape))}>
+                  <span>{t("prop.coneMakeRound")}</span>
+                </button>
+              ),
+            }
+          : {}),
+      },
+      // Top radius, bottom radius and height are the whole cone: its width and length were the
+      // bottom circle told a second way, and each could set it apart from the radius and make the cone oval.
       { id: "height", label: t("prop.height"), value: shape.height, min: MIN_SHAPE_SIZE, max: 160, onChange: setHeight },
       ...roundSideProperties(shape, width, depth, onUpdate),
     ];
@@ -10876,8 +10904,9 @@ function getShapePropertiesWithAppLimits(
      * der richtigen Groesse, und der Kopf waechst mit, solange er auf seinem
      * Normmass steht.
      */
-    const applyThread = (patch: Partial<ThreadSettings>, nextLength?: number, resetHeight = false) => {
-      const next: ThreadSettings = { ...settings, ...patch };
+    const applyThread = (patch: Partial<ThreadSettings> & { qualityFollowsSize?: boolean }, nextLength?: number, resetHeight = false) => {
+      const { qualityFollowsSize, ...settingsPatch } = patch;
+      const next: ThreadSettings = { ...settings, ...settingsPatch };
       // "round" is a nut's shape only, as in threadSettings.
       if (next.role === "screw" && next.head === "round") next.head = "cylinder";
       next.diameter = normalizeThreadDiameter(next.diameter);
@@ -10892,8 +10921,13 @@ function getShapePropertiesWithAppLimits(
       if (patch.pitch !== undefined && patch.depth === undefined && settings.profile === "custom") next.depth = settings.depth * (next.pitch / settings.pitch);
       next.flankAngle = normalizeThreadFlankAngle(next.flankAngle);
       next.depth = normalizeThreadDepth(next.depth, next.pitch, next.diameter, next.flankAngle);
-      // Without a quality chosen, a new thread's follows the diameter and profile; one saved before keeps its number.
-      const qualityFields = threadQualityFields(shape, patch.quality, next.diameter, next.profile, next.flankAngle);
+      // The switch "Quality follows size" marks the thread; a number typed in takes the mark off.
+      const chosenQuality = threadQualityFields(shape, patch.quality, next.diameter, next.profile, next.flankAngle);
+      const qualityFields = qualityFollowsSize === undefined
+        ? chosenQuality
+        : qualityFollowsSize
+          ? { threadQuality: threadQualityForDiameter(next.diameter, next.profile, next.flankAngle), threadQualityAuto: true }
+          : { threadQuality: chosenQuality.threadQuality, threadQualityAuto: false };
       next.quality = normalizeThreadQuality(qualityFields.threadQuality);
       next.chamfer = normalizeThreadChamfer(next.chamfer, { role: next.role, diameter: next.diameter, pitch: next.pitch, profile: next.profile, clearance: next.clearance });
       next.chamferLow = normalizeThreadChamfer(next.chamferLow, { role: next.role, diameter: next.diameter, pitch: next.pitch, profile: next.profile, clearance: next.clearance });
@@ -11391,7 +11425,15 @@ function getShapePropertiesWithAppLimits(
         onChange: (chamferLow) => applyThread({ chamferLow }),
       });
     }
+    // Like the side count of a round shape: it follows the diameter until it is set, so a large thread stays round.
+    const qualityFollowsSize = threadQualityFollowsSize(shape);
     properties.push({
+      type: "toggle",
+      id: "qualityFollowsSize",
+      label: t("prop.qualityFollowsSize"),
+      value: qualityFollowsSize,
+      onChange: (follows) => applyThread({ qualityFollowsSize: follows }),
+    }, {
       id: "quality",
       label: t("prop.quality"),
       value: settings.quality,
@@ -13071,6 +13113,7 @@ export function ShapeInspector({
   onCentreTextOnCircle,
   onHullKeepHolesChange,
   onLoftSmoothChange,
+  onSketchSmoothnessChange,
   onBlendChange,
   onGroupHoleDiameters,
   canSeparateParts = false,
@@ -13181,6 +13224,8 @@ export function ShapeInspector({
   /** A hull built again with its parts' holes kept open or filled (Discussion #1440). */
   onHullKeepHolesChange?: (keepHoles: boolean) => void;
   onLoftSmoothChange?: (smooth: boolean) => void;
+  /** An exact sketch loft built again more or less finely (Discussion #3380). */
+  onSketchSmoothnessChange?: (smoothness: SketchSmoothness | undefined) => void;
   /** A blend built again over another width or more or less finely (Discussion #2166). */
   onBlendChange?: (options: { radius?: number; detail?: BlendDetail }) => Promise<unknown> | void;
   /** The round holes of a group set to a new diameter, all or one (groupHoles.ts); built again by the editor. */
@@ -13607,12 +13652,12 @@ export function ShapeInspector({
       ? properties.filter((property) => ["threadSize", "diameter", "threadLength", "headHeight", "headDiameter", "nutSize", "wingWidth", "knobLobes", "knobNotch", "collarHeight", "collarDiameter", "driveBit", "driveSize", "driveDepth", "headChamfer"].includes(property.id))
       : properties;
   // Keep proportions goes right under the last size slider it governs, not above the whole list.
-  const showKeepProportions = !portInGroup && Boolean(onProportionLockChange) && primaryProperties.some((property) => ["height", "eggHeight", "bearingWidth"].includes(property.id)) && primaryProperties.some((property) => ["width", "length", "diameter", "outerDiameter", "starOuterSize", "eggWidth", "bearingOuterDiameter"].includes(property.id));
+  const showKeepProportions = !portInGroup && Boolean(onProportionLockChange) && primaryProperties.some((property) => ["height", "eggHeight", "bearingWidth"].includes(property.id)) && primaryProperties.some((property) => ["width", "length", "diameter", "outerDiameter", "starOuterSize", "eggWidth", "bearingOuterDiameter", "baseRadius"].includes(property.id));
   // A counterbore's length below the head (#1670) is its height told another way, so it stays with Total length.
   // A building part's own width, height and relief follow the switch too (Discussion #2855), so it stands under them.
-  const keepProportionsAfter = primaryProperties.reduce((last, property, index) => (["height", "width", "length", "diameter", "outerDiameter", "starOuterSize", "screwHoleLengthBelowHead", "archPartWidth", "archPartHeight", "archPartRelief", "eggWidth", "eggHeight", "bearingOuterDiameter", "bearingWidth"].includes(property.id) ? index : last), -1) + 1;
+  const keepProportionsAfter = primaryProperties.reduce((last, property, index) => (["height", "width", "length", "diameter", "outerDiameter", "starOuterSize", "baseRadius", "screwHoleLengthBelowHead", "archPartWidth", "archPartHeight", "archPartRelief", "eggWidth", "eggHeight", "bearingOuterDiameter", "bearingWidth"].includes(property.id) ? index : last), -1) + 1;
   const threadProperties = isThread
-    ? properties.filter((property) => ["pitch", "threadsPerInch", "threadStarts", "threadStartAngle", "threadHand", "threadProfile", "threadTaper", "threadFlankAngle", "threadDepth", "threadCoreDiameter", "clearance", "axialClearance", "boltClearance", "chamfer", "chamferBottom", "quality"].includes(property.id))
+    ? properties.filter((property) => ["pitch", "threadsPerInch", "threadStarts", "threadStartAngle", "threadHand", "threadProfile", "threadTaper", "threadFlankAngle", "threadDepth", "threadCoreDiameter", "clearance", "axialClearance", "boltClearance", "chamfer", "chamferBottom", "qualityFollowsSize", "quality"].includes(property.id))
     : [];
   const gearTeethProperties = shape.kind === "gear"
     ? properties.filter((property) => ["gearProfile", "teeth", "gearModule", "gearPressureAngle", "gearBacklash", "gearRim", "wormStarts", "wormDiameterFactor", "wormHand", "wormThroated", "ratchetToothDepth", "ratchetDirection", "toothSize", "toothWidth"].includes(property.id))
@@ -14490,20 +14535,48 @@ export function ShapeInspector({
         </div>
       ) : null}
 
-      {/* A loft through three sketches or more runs straight or smoothly (Discussion #3164); switching builds it again. */}
-      {offersSmoothLoft(shape) && onLoftSmoothChange ? (
+      {/* A loft through three sketches or more runs straight or smoothly (Discussion #3164), and any exact loft from two on can be cut finer (Discussion #3380). */}
+      {(offersSmoothLoft(shape) && onLoftSmoothChange) || (offersLoftSmoothness(shape) && onSketchSmoothnessChange) ? (
         <div className="property-card" data-help-section-all="intersection">
           <div className="property-list cylinder-wrap-body">
-            <ToggleProperty
-              label={t("inspector.loftSmooth")}
-              value={Boolean(shape.sketchLoftSmooth)}
-              disabled={frozen}
-              onChange={onLoftSmoothChange}
-            />
-            <p className="cylinder-wrap-hint">
-              {t("inspector.loftSmoothHint")}
-              <GuideHelpLink section="intersection" className="inspector-help-link" />
-            </p>
+            {offersSmoothLoft(shape) && onLoftSmoothChange ? (
+              <>
+                <ToggleProperty
+                  label={t("inspector.loftSmooth")}
+                  value={Boolean(shape.sketchLoftSmooth)}
+                  disabled={frozen}
+                  onChange={onLoftSmoothChange}
+                />
+                <p className="cylinder-wrap-hint">
+                  {t("inspector.loftSmoothHint")}
+                  <GuideHelpLink section="intersection" className="inspector-help-link" />
+                </p>
+              </>
+            ) : null}
+            {offersLoftSmoothness(shape) && onSketchSmoothnessChange ? (
+              <>
+                <SelectProperty
+                  type="select"
+                  id="sketchSmoothness"
+                  label={t("prop.revolveSmoothness")}
+                  value={shape.sketchSmoothness ?? "standard"}
+                  options={[
+                    { value: "standard", label: t("prop.revolveSmoothnessStandard") },
+                    { value: "fine", label: t("prop.revolveSmoothnessFine") },
+                    { value: "extraFine", label: t("prop.revolveSmoothnessExtraFine") },
+                  ]}
+                  hint={offersSmoothLoft(shape) && onLoftSmoothChange ? t("prop.revolveSmoothnessHint") : undefined}
+                  disabled={frozen}
+                  onChange={(value) => onSketchSmoothnessChange(value === "fine" || value === "extraFine" ? value : undefined)}
+                />
+                {!(offersSmoothLoft(shape) && onLoftSmoothChange) ? (
+                  <p className="cylinder-wrap-hint">
+                    {t("prop.revolveSmoothnessHint")}
+                    <GuideHelpLink section="intersection" className="inspector-help-link" />
+                  </p>
+                ) : null}
+              </>
+            ) : null}
           </div>
         </div>
       ) : null}
