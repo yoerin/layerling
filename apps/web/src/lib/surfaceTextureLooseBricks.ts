@@ -17,6 +17,7 @@ import {
   type SurfaceTextureSettings,
 } from "@/lib/surfaceTexture";
 import { prepareSurfaceBase, surfaceMeshReport } from "@/lib/surfaceTextureMesh";
+import type { WorkplaneShape } from "@/types/layerling";
 
 /**
  * Loose bricks (Discussion #3023): the brick pattern as one straight block per brick, on the flat faces of a body that
@@ -35,8 +36,8 @@ import { prepareSurfaceBase, surfaceMeshReport } from "@/lib/surfaceTextureMesh"
  * Everything is worked out in the inside frame (x right, y up, z to the viewer), in which the triangles come in.
  */
 
-type Vec3 = [number, number, number];
-type Vec2 = [number, number];
+export type Vec3 = [number, number, number];
+export type Vec2 = [number, number];
 
 /** A brick: the middle of its block, the wall's directions along the course (u), up the wall (v) and out of it (n), and its size along them. */
 export type LooseBrick = {
@@ -47,6 +48,8 @@ export type LooseBrick = {
   size: Vec3;
   /** A brick cut to another shape than a rectangle (along a gable): its outlines round the middle, [u, v] in mm. */
   outline?: Vec2[][];
+  /** Built already, as a loose roof tile is (surfaceTextureLooseTiles.ts): its y looks out of the face, its z down it. */
+  body?: WorkplaneShape;
 };
 
 export type LooseBricks = {
@@ -67,11 +70,11 @@ export const LOOSE_BRICKS_MAX = 1500;
 /** How far a brick reaches into the wall, mm, so that a slicer joins the two; at most half a joint, or it would reach into the brick round the corner. */
 const EMBED = 0.2;
 /** A piece of a brick narrower than this, mm (one nozzle line), is left out. */
-const SLIVER = 0.4;
+export const SLIVER = 0.4;
 /** How far a point of a flat face may lie off its plane, mm. */
 const FLAT = 5e-3;
 
-const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a: Vec3): Vec3 => {
   const l = Math.hypot(...a) || 1;
@@ -96,10 +99,21 @@ type Corner = {
 /** Any other edge between two faces that get bricks (round a top, along a slope): from a to b in the face's own u and v. */
 type Edge = Pick<Corner, "other" | "outward" | "bend"> & { a: Vec2; b: Vec2; /** Along the face, square to the edge, away from it. */ out: Vec2 };
 
-type Wall = { n: Vec3; u: Vec3; v: Vec3; d: number; upright: boolean; triangles: number[]; corners: Corner[]; edges: Edge[] };
+export type Wall = { n: Vec3; u: Vec3; v: Vec3; d: number; upright: boolean; triangles: number[]; corners: Corner[]; edges: Edge[] };
 
-/** The settings' bricks on a body's flat faces; `positions` its triangles in the inside frame. */
-export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<number>, s: SurfaceTextureSettings): LooseBricks {
+/** A slope takes at least this share of a face with slight bends; of the twelve strips or more round a round one, each is less. */
+const SLOPE_SHARE = 0.1;
+
+/** What the flat faces of a body are cut from while bricks or tiles are laid on them: `keep` gives a section back at the end. */
+type Keep = (section: CrossSection) => CrossSection;
+
+/**
+ * The flat faces of a body that get loose bricks or tiles, as the relief takes them: `walls` their planes, `flats` those
+ * with room for a piece of `least` mm (along, up), as an outline with its openings, within the height band and the
+ * region drawn, without what is kept free (`whole`; `open` is that before exceptRegions). With `bent`, slopes that meet
+ * in a bend too slight for an edge (a low roof's ridge, a mansard's) count as the flat faces they are.
+ */
+export function flatFaces(runtime: ManifoldToplevel, keep: Keep, positions: ArrayLike<number>, s: SurfaceTextureSettings, least: Vec2, bent = false) {
   const base = prepareSurfaceBase(insideToScreenPositions(positions));
   const V = base.vertices, I = base.indices;
   const point = (i: number): Vec3 => [V[i * 3], V[i * 3 + 2], -V[i * 3 + 1] || 0];
@@ -121,12 +135,17 @@ export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<numb
     return inner ? s.inside : s.outside;
   };
 
+  /** Twice a triangle's area. */
+  const areaOf = (t: number) => {
+    const [a, b, c] = [0, 1, 2].map((k) => point(I[t * 3 + k]));
+    return Math.hypot(...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]));
+  };
+
   // A face is flat when all its points lie on the plane of its largest triangle. On a round one lies no straight block.
   const faces = new Map<number, { triangles: number[]; largest: number; area: number }>();
   for (let t = 0; t < ids.length; t += 1) {
     if (!wanted(t, normalOf(t))) continue;
-    const [a, b, c] = [0, 1, 2].map((k) => point(I[t * 3 + k]));
-    const area = Math.hypot(...cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]));
+    const area = areaOf(t);
     const face = faces.get(ids[t]);
     if (!face) faces.set(ids[t], { triangles: [t], largest: t, area });
     else {
@@ -137,13 +156,9 @@ export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<numb
   const walls: Wall[] = [];
   const wallOf = new Int32Array(ids.length).fill(-1);
   let curved = false;
-  faces.forEach(({ triangles, largest }) => {
+  const lay = (triangles: number[], largest: number) => {
     const n = normalOf(largest);
     const d = dot(n, point(I[largest * 3]));
-    if (triangles.some((t) => [0, 1, 2].some((k) => Math.abs(dot(n, point(I[t * 3 + k])) - d) > FLAT))) {
-      curved = true;
-      return;
-    }
     let at = walls.findIndex((wall) => dot(wall.n, n) > 1 - 1e-7 && Math.abs(wall.d - d) < FLAT);
     if (at < 0) {
       at = walls.length;
@@ -154,9 +169,62 @@ export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<numb
       walls[at].triangles.push(t);
       wallOf[t] = at;
     }
+  };
+  faces.forEach(({ triangles, largest }) => {
+    const inPlaneOf = (one: number) => {
+      const n = normalOf(one), d = dot(n, point(I[one * 3]));
+      return (t: number) => dot(n, normalOf(t)) > 0 && [0, 1, 2].every((k) => Math.abs(dot(n, point(I[t * 3 + k])) - d) <= FLAT);
+    };
+    if (triangles.every(inPlaneOf(largest))) return lay(triangles, largest);
+    if (!bent) {
+      curved = true;
+      return;
+    }
+    // Slopes are a good part of such a face each; round a round one there are many narrow strips.
+    const all = triangles.reduce((sum, t) => sum + areaOf(t), 0);
+    let rest = [...triangles].sort((p, q) => areaOf(q) - areaOf(p)), left = all;
+    for (let tries = 0; tries < 50 && rest.length; tries += 1) {
+      const inPlane = inPlaneOf(rest[0]);
+      const slope = rest.filter(inPlane), area = slope.reduce((sum, t) => sum + areaOf(t), 0);
+      if (area >= SLOPE_SHARE * all) {
+        lay(slope, slope[0]);
+        left -= area;
+      }
+      rest = rest.filter((t) => !inPlane(t));
+    }
+    if (left > 1e-3 * all) curved = true;
   });
-  findCorners(walls, wallOf, I, point);
+  const middle: Vec3 = [box.lo[0] + box.size[0] / 2, box.lo[1] + box.size[1] / 2, box.lo[2] + box.size[2] / 2];
+  const outlined = (wall: Wall, region: SurfaceTextureRegion) => regionOnWall(wall, region, middle);
+  // Each wall as a flat outline with its openings, within the height band, and in the region drawn when there is one.
+  const flats = walls.flatMap((wall, id) => {
+    const triangles = wall.triangles.map((t) => [0, 1, 2].map((k): Vec2 => {
+      const p = point(I[t * 3 + k]);
+      return [dot(p, wall.u), dot(p, wall.v)];
+    }));
+    let section = keep(new runtime.CrossSection(triangles, "NonZero"));
+    if (!picked && !s.region && (s.zoneFrom > 0 || s.zoneTo < 100) && wall.v[1] > 1e-6) {
+      // The height y of a point (u, v) of the wall is v · wall.v[1] + d · n[1].
+      const heightAt = (percent: number) => (box.lo[1] + (percent / 100) * box.size[1] - wall.d * wall.n[1]) / wall.v[1];
+      const { min, max } = section.bounds();
+      const band: Vec2[] = [[min[0] - 1, heightAt(s.zoneFrom)], [max[0] + 1, heightAt(s.zoneFrom)], [max[0] + 1, heightAt(s.zoneTo)], [min[0] - 1, heightAt(s.zoneTo)]];
+      section = keep(section.intersect(keep(new runtime.CrossSection([band], "NonZero"))));
+    }
+    if (s.region) section = keep(section.intersect(keep(new runtime.CrossSection([outlined(wall, s.region)], "EvenOdd"))));
+    if (section.isEmpty()) return [];
+    const { min, max } = section.bounds();
+    // A face narrower than half a brick (a window's reveal, a plate's edge) stays plain.
+    if (max[0] - min[0] < least[0] || max[1] - min[1] < least[1]) return [];
+    const around = s.exceptRegions.filter((region) => dot(region.normal, wall.n) >= 0.5).map((region) => ({ way: region.normal, outline: outlined(wall, region) }));
+    const taken = around.map(({ outline }) => keep(new runtime.CrossSection([outline], "EvenOdd")));
+    const whole = taken.length ? keep(section.subtract(keep(runtime.CrossSection.union(taken)))) : section;
+    return [{ wall, id, whole, open: section, around, min, max }];
+  });
+  return { walls, wallOf, flats, curved, indices: I, point, normalOf };
+}
 
+/** The settings' bricks on a body's flat faces; `positions` its triangles in the inside frame. */
+export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<number>, s: SurfaceTextureSettings): LooseBricks {
   const made: CrossSection[] = [];
   /** What is kept while the bricks are laid (`made` is given back after each). */
   const kept: CrossSection[] = [];
@@ -165,35 +233,12 @@ export function looseBricks(runtime: ManifoldToplevel, positions: ArrayLike<numb
     return section;
   };
   try {
-    const middle: Vec3 = [box.lo[0] + box.size[0] / 2, box.lo[1] + box.size[1] / 2, box.lo[2] + box.size[2] / 2];
-    const outlined = (wall: Wall, region: SurfaceTextureRegion) => regionOnWall(wall, region, middle);
     const L0 = s.spacing, H0 = s.brickHeight;
     const joint0 = Math.min(s.brickJoint, 0.9 * Math.min(H0, BRICK_SHORTEST[s.brickBond] * L0));
-    // Each wall as a flat outline with its openings, within the height band, and in the region drawn when there is one.
-    const flats = walls.flatMap((wall, id) => {
-      const triangles = wall.triangles.map((t) => [0, 1, 2].map((k): Vec2 => {
-        const p = point(I[t * 3 + k]);
-        return [dot(p, wall.u), dot(p, wall.v)];
-      }));
-      let section = keep(new runtime.CrossSection(triangles, "NonZero"));
-      if (!picked && !s.region && (s.zoneFrom > 0 || s.zoneTo < 100) && wall.v[1] > 1e-6) {
-        // The height y of a point (u, v) of the wall is v · wall.v[1] + d · n[1].
-        const heightAt = (percent: number) => (box.lo[1] + (percent / 100) * box.size[1] - wall.d * wall.n[1]) / wall.v[1];
-        const { min, max } = section.bounds();
-        const band: Vec2[] = [[min[0] - 1, heightAt(s.zoneFrom)], [max[0] + 1, heightAt(s.zoneFrom)], [max[0] + 1, heightAt(s.zoneTo)], [min[0] - 1, heightAt(s.zoneTo)]];
-        section = keep(section.intersect(keep(new runtime.CrossSection([band], "NonZero"))));
-      }
-      if (s.region) section = keep(section.intersect(keep(new runtime.CrossSection([outlined(wall, s.region)], "EvenOdd"))));
-      if (section.isEmpty()) return [];
-      const { min, max } = section.bounds();
-      // A face narrower than half a brick (a window's reveal, a plate's edge) stays plain.
-      if (max[0] - min[0] < L0 / 2 || max[1] - min[1] < H0 / 2) return [];
-      const taken = s.exceptRegions.filter((region) => dot(region.normal, wall.n) >= 0.5).map((region) => keep(new runtime.CrossSection([outlined(wall, region)], "EvenOdd")));
-      const whole = taken.length ? keep(section.subtract(keep(runtime.CrossSection.union(taken)))) : section;
-      // The plaster keeps off what the masks keep plain; a brick goes by its middle (below).
-      const free = s.brickPlaster > 0 && s.masks.length ? unmasked(runtime, keep, whole, wall, s.masks) : whole;
-      return [{ wall, id, whole, free, min, max }];
-    });
+    const { walls, wallOf, flats: faces, curved, indices, point } = flatFaces(runtime, keep, positions, s, [L0 / 2, H0 / 2]);
+    findCorners(walls, wallOf, indices, point);
+    // The plaster keeps off what the masks keep plain; a brick goes by its middle (below).
+    const flats = faces.map((face) => ({ ...face, free: s.brickPlaster > 0 && s.masks.length ? unmasked(runtime, keep, face.whole, face.wall, s.masks) : face.whole }));
     const laid = new Set(flats.map(({ id }) => id));
     const uprights = flats.filter(({ wall }) => wall.upright);
     const shared: Vec2 = [Math.min(...uprights.map(({ min }) => min[1])), Math.max(...uprights.map(({ max }) => max[1]))];

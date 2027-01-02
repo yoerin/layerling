@@ -47,6 +47,7 @@ import type { ModelSplitPlane } from "@/lib/modelSplit";
 import type { SplitConnectorOptions } from "@/lib/splitConnectors";
 import type { SurfaceTextureSettings } from "@/lib/surfaceTexture";
 import { looseBricks } from "@/lib/surfaceTextureLooseBricks";
+import { looseTiles } from "@/lib/surfaceTextureLooseTiles";
 import { ruinedBricks, type RuinBrick, type RuinSettings } from "@/lib/brickRuin";
 import { ensureVasePatternMapsForValue } from "@/lib/vasePatternMaps";
 import type { ShellEdges, ShellSide, WorkplaneShape } from "@/types/layerling";
@@ -159,6 +160,9 @@ async function handleRequest(event: MessageEvent<GeometryWorkerRequest>) {
     } else if (request.task === "looseBricks") {
       const { positions, settings } = args as { positions: Float64Array; settings: SurfaceTextureSettings };
       result = looseBricks(await getManifoldRuntime(), positions, settings);
+    } else if (request.task === "looseTiles") {
+      const { positions, settings } = args as { positions: Float64Array; settings: SurfaceTextureSettings };
+      result = looseTiles(await getManifoldRuntime(), positions, settings);
     } else if (request.task === "brickRuin") {
       const { body, bricks, shape, settings } = args as { body: Float64Array; bricks: RuinBrick[]; shape: Float64Array; settings: RuinSettings };
       result = ruinedBricks(await getManifoldRuntime(), body, bricks, shape, settings);

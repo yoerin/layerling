@@ -53,6 +53,7 @@ import {
 } from "@/lib/surfaceTexture";
 import * as THREE from "three";
 import type { LooseBrick } from "@/lib/surfaceTextureLooseBricks";
+import { looseTileKind } from "@/lib/surfaceTextureLooseTiles";
 import type { TuftButton, TuftButtonSurface, TuftSeam, TuftStyle } from "@/lib/surfaceTextureTufted";
 import { quaternionForShape, rotationPatchFromQuaternion } from "@/lib/geometryRotation";
 import { groupedShape, mergedPlainGroupMesh, needsPlainGroupMerge, restoreGroupedChildren } from "@/lib/editorBooleans";
@@ -147,11 +148,11 @@ export function isSurfacePatternBundle(shape: WorkplaneShape | null | undefined)
 }
 
 /**
- * Whether a texture lays its bricks as bodies of their own (SurfaceTextureSettings.brickLoose, see
- * surfaceTextureLooseBricks.ts): bricks as a part of their own, the only layer.
+ * Whether a texture lays its bricks or roof tiles as bodies of their own (SurfaceTextureSettings.brickLoose and roofLoose,
+ * see surfaceTextureLooseBricks.ts and surfaceTextureLooseTiles.ts): as a part of their own, the only layer.
  */
 export function laysLooseBricks(first: SurfaceTextureSettings | undefined, more: readonly SurfaceTextureSettings[] = []) {
-  return Boolean(first && first.pattern === "bricks" && first.patternPart && first.brickLoose && !more.some(surfaceTextureLayerPlaced));
+  return Boolean(first?.patternPart && (first.pattern === "bricks" ? first.brickLoose : looseTileKind(first) && first.roofLoose) && !more.some(surfaceTextureLayerPlaced));
 }
 
 /** The words for every choice, as the panel and the status line show them. */
@@ -374,7 +375,7 @@ export function looseBrickColors(bundle: WorkplaneShape | null | undefined): { b
  * a box or drawn from its outline. Patches larger than the wall leave no plaster at all, whatever share was asked for.
  */
 function isPlaster(bundle: WorkplaneShape, first: WorkplaneShape | undefined) {
-  return Boolean(bundle.surfaceTexture?.brickPlaster && first?.kind === "mesh" && !first.sketchProfile);
+  return Boolean(bundle.surfaceTexture?.pattern === "bricks" && bundle.surfaceTexture.brickPlaster && first?.kind === "mesh" && !first.sketchProfile);
 }
 
 /** Which part of a bundle with loose bricks is the body they lie on; -1 when it was taken out or made another. */
@@ -913,11 +914,11 @@ export async function looseBricksBundle(
   const turned = (x: readonly number[], y: readonly number[], z: readonly number[]) => rotationPatchFromQuaternion(new THREE.Quaternion().setFromRotationMatrix(
     new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)),
   ));
-  for (const { center: [x, y, z], u, v, n, size: [width, height, depth], outline } of bricks) {
+  for (const { center: [x, y, z], u, v, n, size: [width, height, depth], outline, body } of bricks) {
     const own = { ...look, x, z, locked: false, hidden: false };
-    if (outline) {
+    if (outline || body) {
       // Pulled up its own y, which looks out of the wall; its z then runs down the wall.
-      const built = await extrude(outline.map((ring) => ring.map(([a, b]): [number, number] => [a, -b])), depth);
+      const built = body ?? await extrude(outline!.map((ring) => ring.map(([a, b]): [number, number] => [a, -b])), depth);
       parts.push(canonicalizeShape({ ...built, ...own, id: createLocalId("mesh"), elevation: y - built.height / 2, ...turned(u, n, v.map((value) => -value)) }));
     } else {
       parts.push(canonicalizeShape({ ...own, id: createLocalId("box"), kind: "box", size: Math.max(width, depth), width, height, depth, elevation: y - height / 2, ...turned(u, v, n) }));

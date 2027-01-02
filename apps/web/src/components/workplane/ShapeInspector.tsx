@@ -378,6 +378,7 @@ import { ownImageOutline, SURFACE_IMAGE_OUTLINE_RASTER } from "@/lib/surfaceImag
 import { SURFACE_TEXTURE_SCALE_LIMITS, surfaceTextureSizesOpen, surfaceTextureTakesScale } from "@/lib/surfaceTextureScale";
 import { BARK_STARTS, WOOD_RINGS } from "@/lib/surfaceTextureWood";
 import { hasZoneDeform, offersKeepShapeZone } from "@/lib/keepShapeZone";
+import { looseTileKind } from "@/lib/surfaceTextureLooseTiles";
 import { laysLooseBricks, looseBrickColors, offersSurfaceTextureMask, SURFACE_TEXTURE_LABELS, surfacePatternColor, surfacePatternLabel, surfacePatternPartWay, shapeUnderSurfaceTexture, surfaceTextureEntry, surfaceTextureLayerPlaced } from "@/lib/surfaceTextureShape";
 import { LIMITS as VASE_LIMITS, MATERIALS as VASE_MATERIALS, floorLayout, isPicturePattern as isVasePicturePattern, isReliefPattern as isVaseReliefPattern, lidSafeZoneTo, threadSize as vaseThreadSize, type VaseChoiceKey, type VaseNumberKey } from "@/lib/vase/vase-geometry.mjs";
 import { isComputedPattern } from "@/lib/vase/vase-computed-patterns.mjs";
@@ -18629,6 +18630,7 @@ export function SurfaceTextureCard({
   // chosen, else the one the pattern part has, the one chosen last, or one that stands out against the body.
   const patternPart = layers[0].patternPart;
   const patternWay = surfacePatternPartWay(layers[0], layers.slice(1));
+  // Loose bricks or loose roof tiles.
   const looseBricks = laysLooseBricks(layers[0], layers.slice(1));
   const patternColor = layers[0].patternColor || looseBrickColors(shape).brick || surfacePatternColor(layers[0], shape.color);
   const percent = (id: string, label: string, value: number, onChange: (value: number) => void) => range(id, label, Math.round(value * 100), [0, 100], 1, (share) => onChange(share / 100));
@@ -19103,7 +19105,7 @@ export function SurfaceTextureCard({
                       {range("surfaceRoofWidth", t("inspector.surfaceRoofWidth"), settings.roofWidth, [SURFACE_TEXTURE_LIMITS.roofWidth[0], 30], 0.1, (roofWidth) => set({ roofWidth }))}
                       {settings.roofType === "tiles" || settings.roofType === "sTile" || settings.roofType === "metal" ? null : range("surfaceRoofGap", t("inspector.surfaceRoofGap"), settings.roofGap, [SURFACE_TEXTURE_LIMITS.roofGap[0], 2], 0.05, (roofGap) => set({ roofGap }))}
                       {settings.roofType === "shakes" || settings.roofType === "slate" ? range("surfaceSeed", t("inspector.surfaceSeed"), settings.seed, [SURFACE_TEXTURE_LIMITS.seed[0], SURFACE_TEXTURE_LIMITS.seed[1]], 1, (seed) => set({ seed })) : null}
-                      {ROOF_CONE_KINDS.includes(settings.roofType) ? (
+                      {ROOF_CONE_KINDS.includes(settings.roofType) && !looseBricks ? (
                         <>
                           <ToggleProperty label={t("inspector.surfaceRoofPerCourse")} value={settings.roofPerCourse} disabled={disabled || busy} onChange={(roofPerCourse) => set({ roofPerCourse })} />
                           <p className="cylinder-wrap-hint">{t("inspector.surfaceRoofPerCourseHint")}</p>
@@ -19168,7 +19170,7 @@ export function SurfaceTextureCard({
                 </>
               ) : null}
               {range("surfaceDepth", t(timber ? "inspector.surfaceDepthTimber" : "inspector.surfaceDepth"), settings.depth, SURFACE_TEXTURE_LIMITS.depth, 0.05, (depth) => set({ depth }))}
-              {/* Loose bricks always lie on the flat faces, as whole blocks standing out: direction, projection, axis, edges, fading, profile and detail do nothing to them. */}
+              {/* Loose bricks and tiles always lie on the flat faces, as whole blocks standing out: direction, projection, axis, edges, fading, profile and detail do nothing to them. */}
               {looseBricks ? null : (
                 <SelectProperty
                   type="select"
@@ -19239,14 +19241,17 @@ export function SurfaceTextureCard({
                   {bricks && layers.length === 1 ? (
                     <ToggleProperty label={t("inspector.surfaceBrickLoose")} value={looseBricks} disabled={disabled || busy} onChange={(brickLoose) => setFirst({ brickLoose })} />
                   ) : null}
+                  {looseTileKind(settings) && layers.length === 1 ? (
+                    <ToggleProperty label={t("inspector.surfaceRoofLoose")} value={looseBricks} disabled={disabled || busy} onChange={(roofLoose) => setFirst({ roofLoose })} />
+                  ) : null}
                   {/* Only the buttons as the part: with further layers the whole pattern is one (see surfaceTextureLayersToMake). */}
                   {tuftButtons && layers.length === 1 ? (
                     <ToggleProperty label={t("inspector.surfaceTuftButtonPart")} value={settings.tuftButtonPart} disabled={disabled || busy} onChange={(tuftButtonPart) => setFirst({ tuftButtonPart })} />
                   ) : null}
                   <p className="cylinder-wrap-hint">
-                    {t(looseBricks ? "inspector.surfaceBrickLooseHint" : tuftButtons && layers.length === 1 && settings.tuftButtonPart ? "inspector.surfaceTuftButtonPartHint" : patternWay === "outward" ? "inspector.surfacePatternRaisedHint" : patternWay === "inward" ? "inspector.surfacePatternCutHint" : "inspector.surfacePatternWayHint")}
+                    {t(looseBricks ? (roof ? "inspector.surfaceRoofLooseHint" : "inspector.surfaceBrickLooseHint") : tuftButtons && layers.length === 1 && settings.tuftButtonPart ? "inspector.surfaceTuftButtonPartHint" : patternWay === "outward" ? "inspector.surfacePatternRaisedHint" : patternWay === "inward" ? "inspector.surfacePatternCutHint" : "inspector.surfacePatternWayHint")}
                   </p>
-                  {looseBricks ? (
+                  {looseBricks && bricks ? (
                     <>
                       {percent("surfaceBrickSizes", t("inspector.surfaceBrickSizes"), settings.brickSizes, (brickSizes) => set({ brickSizes }))}
                       {range("surfaceBrickPlaster", t("inspector.surfaceBrickPlaster"), Math.round(settings.brickPlaster * 100), [0, Math.round(SURFACE_TEXTURE_LIMITS.brickPlaster[1] * 100)], 1, (share) => set({ brickPlaster: share / 100 }))}
@@ -19468,7 +19473,7 @@ export function SurfaceTextureCard({
                           />
                         </>
                       ) : null}
-                      {inSpace || cracks || bricks || tiles || timber || stones || wood || bark || tufted ? null : (
+                      {looseBricks || inSpace || cracks || bricks || tiles || timber || stones || wood || bark || tufted ? null : (
                         <>
                           {range("surfaceFaceTurn", t("inspector.surfaceFaceTurn"), settings.faceTurn, SURFACE_TEXTURE_LIMITS.faceTurn, 1, (faceTurn) => set({ faceTurn }))}
                           <p className="cylinder-wrap-hint">{t("inspector.surfaceFaceTurnHint")}</p>

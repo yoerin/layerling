@@ -742,6 +742,32 @@ describe("the surface texture card in a shape's settings", () => {
     expect(card(panel).textContent).not.toContain("Size of the bare patches");
   });
 
+  it("offers every tile of a roof of slate, S-tiles or beaver tails as a body of its own (Discussion #3132)", async () => {
+    const { panel, calls } = mount(cylinder);
+    choosePattern(panel, "Roof");
+    expect(check(panel, "Loose tiles")).toBeFalsy();
+    act(() => check(panel, "Pattern as its own part")!.click());
+    const offered = ["shingles", "shakes", "slate", "tiles", "sTile", "beaver", "metal"].filter((kind) => {
+      choose(selectWith(panel, "beaver")!, kind);
+      return check(panel, "Loose tiles");
+    });
+    expect(offered).toEqual(["slate", "sTile", "beaver"]);
+    choose(selectWith(panel, "beaver")!, "beaver");
+    act(() => button(panel, "More")!.click());
+    const unused = ["Direction", "Laid on", "Fade", "Fewer pieces towards a cone's tip"].filter((field) => card(panel).textContent!.includes(field));
+    expect(unused.length).toBeGreaterThan(2);
+    act(() => check(panel, "Loose tiles")!.click());
+    for (const field of unused) expect(card(panel).textContent).not.toContain(field);
+    expect(card(panel).textContent).toContain("Every tile becomes a body of its own");
+    // What belongs to loose bricks stays with them.
+    for (const field of ["Uneven sizes", "Plaster over the bricks"]) expect(card(panel).textContent).not.toContain(field);
+    await act(async () => button(panel, "Apply texture")!.click());
+    expect(calls.applied[0]).toMatchObject({ pattern: "roof", roofType: "beaver", patternPart: true, roofLoose: true, brickLoose: false });
+    // A covering without loose tiles has its direction back.
+    choose(selectWith(panel, "beaver")!, "metal");
+    expect(card(panel).textContent).toContain("Direction");
+  });
+
   it("shows a body with its pattern part as it was made, to change or to remove", async () => {
     const settings = normalizeSurfaceTexture({ pattern: "grooves", spacing: 4, depth: 0.5, direction: "outward", patternPart: true, patternColor: "#111111" });
     const bundle = surfaceTextureResultShape(cylinder, null, textureSurfacePositions(surfaceTextureInput(cylinder), settings, 150_000), settings, [], "Cylinder – Pattern")!;

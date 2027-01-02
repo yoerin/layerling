@@ -689,6 +689,12 @@ export type SurfaceTextureSettings = {
    */
   roofPerCourse: boolean;
   /**
+   * Roof of slate, S-shaped tiles or beaver tails, with the pattern as a part of its own (`patternPart`): every tile a
+   * body of its own, as loose bricks are (Discussion #3132, see surfaceTextureLooseTiles.ts). Only for a texture of one
+   * layer, and only on flat faces; which way the pattern goes does not count then.
+   */
+  roofLoose: boolean;
+  /**
    * Squares and triangles: the gap between two of them, mm, from side to side (the spacing is a square's or a triangle's
    * side). Size and gap stay as set; round a body the gap is rounded so that a whole number goes round (see fitTiles).
    * Triangles stand in rows, pointing up and down in turn.
@@ -847,6 +853,7 @@ export const SURFACE_TEXTURE_DEFAULTS: Readonly<SurfaceTextureSettings> = Object
   roofWidth: 0,
   roofGap: 0.3,
   roofPerCourse: true,
+  roofLoose: false,
   tileGap: 2,
   tileFromBottom: false,
   tileChecker: 0,

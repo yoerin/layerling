@@ -27,7 +27,8 @@ import { keyringSketchProfile } from "@/lib/sketchKeyring";
 import { bakedSketchPose, placeKeepingBase, sketchBodyAnchor } from "@/lib/sketchPlacement";
 import type { ManifoldToplevel } from "manifold-3d";
 import type { CadModifierDeflection } from "@/lib/cadModifierTypes";
-import { SKETCH_EDGE_FAILED, SKETCH_INSET_UNSUPPORTED, SKETCH_STROKE_UNSUPPORTED, type SketchCadBuildResponse, type SketchPrism } from "@/lib/sketchCadTypes";
+import { SKETCH_EDGE_FAILED, SKETCH_INSET_UNSUPPORTED, SKETCH_STROKE_UNSUPPORTED, type SketchCadBuildResponse, type SketchCadTilesResponse, type SketchPrism } from "@/lib/sketchCadTypes";
+import type { LooseTiles } from "@/lib/surfaceTextureLooseTiles";
 import { insetSketchProfile } from "@/lib/faceTool";
 import type { SketchInset, SketchOperation, SketchProfile, SketchRevolveSettings, SketchStroke, WorkplaneShape } from "@/types/layerling";
 import { MIN_SHAPE_DIMENSION, cleanModelDimension, getManifoldRuntime, meshForShape, shapePlacementOf } from "@/lib/editorMeshCore";
@@ -420,6 +421,15 @@ export async function cadShapeFromPrisms(prisms: SketchPrism[], volume: number, 
   if (response.type === "error") throw new Error(response.message);
   const stand = canonicalizeShape({ id: createLocalId("prisms"), name: "Mesh", kind: "mesh" as const, color: "#d41721", x: 0, z: 0, size: 1, width: 1, depth: 1, height, rotation: 0 });
   return shapeFromCadMesh(stand, response.positions, response.normals, response.indices, response.brep, response.deflection ?? deflection, { x: false, y: false, z: false });
+}
+
+/** Loose roof tiles (surfaceTextureLooseTiles.ts) as exact bodies, each as it lies on a table; null for one of which nothing was left. */
+export async function cadShapesFromRoofTiles(laid: Pick<LooseTiles, "tiles" | "forms">): Promise<(WorkplaneShape | null)[]> {
+  const response = (await requestSketchCad({ type: "tiles", laid, deflection: SKETCH_CAD_DEFLECTION }, SKETCH_SWEEP_TIMEOUT_MS)) as SketchCadBuildResponse | SketchCadTilesResponse;
+  if (response.type !== "tiles") throw new Error(response.type === "error" ? response.message : t("sketch.solidEmpty"));
+  const stand = canonicalizeShape({ id: createLocalId("tile"), name: "Mesh", kind: "mesh" as const, color: "#d41721", x: 0, z: 0, size: 1, width: 1, depth: 1, height: 1, rotation: 0 });
+  const shapes = response.bodies.map(({ positions, normals, indices, brep }) => shapeFromCadMesh(stand, positions, normals, indices, brep, SKETCH_CAD_DEFLECTION, SNAP_NONE));
+  return response.of.map((index) => shapes[index] ?? null);
 }
 
 /** The offset body of a name tag with a cable channel (tagCableOffset.ts): its outline pulled up, the channel cut along it. No sketch to edit. */

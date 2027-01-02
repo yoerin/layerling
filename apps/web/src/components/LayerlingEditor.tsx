@@ -534,6 +534,8 @@ import { bodyWithLooseBricks } from "@/lib/editorLooseBricks";
 import { hasLooseBricks, openedRuinHouse, punchSelectionStillMatches, ruinedHouse, ruinPair, ruinPreview, ruinResult, ruinTargetsStillValid } from "@/lib/editorBrickRuin";
 import { normalizeRuinSettings, RUIN_DEFAULTS, type RuinSettings } from "@/lib/brickRuin";
 import { LOOSE_BRICKS_MAX } from "@/lib/surfaceTextureLooseBricks";
+import { LOOSE_TILES_MAX, looseTileKind } from "@/lib/surfaceTextureLooseTiles";
+import { LOOSE_TILE_KINDS } from "@/lib/surfaceTextureRoof";
 import { canChangeSurfaceTexture, canTextureSurface, isSurfacePatternBundle, laysLooseBricks, looseBricksChanged, offersSurfaceTexture, offersSurfaceTextureMask, rememberPatternColor, reopenedLooseBricks, sceneWithSurfaceBody, shapeUnderSurfaceTexture, surfaceTextureEntry, surfaceTextureGoldShape, surfacePatternLabel, surfacePatternPartOf, surfacePatternPartWay, surfaceTextureResultShape, SurfaceTextureMaskTooDenseError, surfaceTextureInput, surfaceTextureInputAsync, surfaceTextureInputReady, surfaceTextureMaskOf, surfaceTextureMasksFor, surfaceTextureLayersToMake, surfaceTextureLayerPlaced, mergedSurfaceTextureOutcome, releaseIdleSurfaceTextureWorker, textureSurfaceOffThread } from "@/lib/surfaceTextureShape";
 import { vaseSettingsFromRequest } from "@/lib/vaseRelief";
 import { floorLayout } from "@/lib/vase/vase-geometry.mjs";
@@ -793,8 +795,11 @@ function shellDividerFullHeight(body: Pick<WorkplaneShape, "height">, tool: Shel
 type SurfaceTextureMade = { textured: WorkplaneShape; gold: WorkplaneShape | null; message: string };
 type LidMade = { body: WorkplaneShape | null; lid: WorkplaneShape; loose: WorkplaneShape[]; onBox: string[]; message: string };
 type LidLooseRole = "hinge-pin" | "hinge-plugs" | "latch" | "tether" | "gasket";
-/** Asks before a texture changed or taken off throws away what someone did to its loose bricks (Discussion #3023). */
-const mayLayBricksAnew = (bodies: readonly WorkplaneShape[]) => !bodies.some(looseBricksChanged) || window.confirm(t("status.looseBricksAsk"));
+/** Asks before a texture changed or taken off throws away what someone did to its loose bricks (Discussion #3023) or roof tiles. */
+const mayLayBricksAnew = (bodies: readonly WorkplaneShape[]) => {
+  const changed = bodies.filter(looseBricksChanged);
+  return !changed.length || window.confirm(t(changed.every((body) => looseTileKind(body.surfaceTexture)) ? "status.looseTilesAsk" : "status.looseBricksAsk"));
+};
 const LID_LOOSE_ROLE_RE = /-(hinge-pin|hinge-plugs|latch|tether|gasket)(?=-|$)/g;
 
 /** Which loose part of a lid an id names, from the suffixes `lidShapes` gives them; null for custom or older ids. */
@@ -24760,7 +24765,7 @@ export function LayerlingEditor({
       }
       return t("status.surfaceFailed", { error: localizedErrorDetail(error instanceof Error ? error.message : String(error)) });
     }
-    // Every brick a body of its own: straight blocks on the body as it is, no relief.
+    // Every brick or roof tile a body of its own, on the body as it is: no relief.
     if (laysLooseBricks(settings, layers) && !source.hole) {
       let laid: Awaited<ReturnType<typeof bodyWithLooseBricks>>;
       try {
@@ -24773,11 +24778,13 @@ export function LayerlingEditor({
       if (projectInfoRef.current.projectId !== sourceProjectId || historyJumpRef.current !== sourceHistoryJump) return dropped();
       if (historyViewStateRef.current) return t("status.historyViewBlocksEdits");
       if (shapesRef.current.find((shape) => shape.id === current.id) !== current) return t("status.surfaceOutdated");
-      if (laid.tooMany) return t("status.looseBricksTooMany", { max: LOOSE_BRICKS_MAX });
-      if (!laid.made) return t(laid.curved ? "status.looseBricksCurved" : "status.surfaceNothing");
+      const tiles = looseTileKind(settings);
+      if (laid.tooMany) return tiles ? t("status.looseTilesTooMany", { count: laid.count, max: LOOSE_TILES_MAX[tiles] }) : t("status.looseBricksTooMany", { max: LOOSE_BRICKS_MAX });
+      const curved = tiles ? "status.looseTilesCurved" : "status.looseBricksCurved";
+      if (!laid.made) return t(laid.curved ? curved : "status.surfaceNothing");
       if (settings.patternColor) rememberPatternColor(settings.patternColor);
-      const said = t("status.looseBricksLaid", { count: laid.count });
-      return { textured: laid.made, gold: null, message: laid.curved ? `${said} ${t("status.looseBricksCurved")}` : said };
+      const said = t(tiles ? "status.looseTilesLaid" : "status.looseBricksLaid", { count: laid.count });
+      return { textured: laid.made, gold: null, message: laid.curved ? `${said} ${t(curved)}` : said };
     }
     let outcome: Awaited<ReturnType<typeof textureSurfaceOffThread>>;
     let used: SurfaceTextureSettings;
@@ -32327,7 +32334,7 @@ export function LayerlingEditor({
         if (target.surfaceTexture && !under) throw new Error("This object's texture keeps no body under it (other steps came after it, or it was made by an older version): undo it first, then texture the plain body again");
         if (params.remove !== undefined && typeof params.remove !== "boolean") throw new Error("remove must be true or false");
         // The editor asks its user; an assistant has to say that it knows.
-        if (looseBricksChanged(target) && params.discardBrickChanges !== true) throw new Error("Someone worked on this object's loose bricks (moved, coloured, changed or took away some): changing or removing the texture lays them all anew and loses that. Ask the user, then pass discardBrickChanges: true");
+        if (looseBricksChanged(target) && params.discardBrickChanges !== true) throw new Error("Someone worked on this object's loose bricks or tiles (moved, coloured, changed or took away some): changing or removing the texture lays them all anew and loses that. Ask the user, then pass discardBrickChanges: true");
         if (params.remove === true) {
           if (!under || !target.surfaceTexture) throw new Error("This object has no surface texture to remove");
           commitShapes(
@@ -32364,7 +32371,7 @@ export function LayerlingEditor({
             if (key === "timberGrain" && isBool(given[key])) return;
             if (!omitted(given[key]) && !isNum(given[key])) throw new Error(`${where}${key} must be a number`);
           });
-          ["keepEdges", "outside", "inside", "crackGold", "imageInvert", "tileFromBottom", "patternPart", "brickLoose", "discardBrickChanges", "textVertical", "roofPerCourse", "tuftButtonPart"].forEach((key) => {
+          ["keepEdges", "outside", "inside", "crackGold", "imageInvert", "tileFromBottom", "patternPart", "brickLoose", "discardBrickChanges", "textVertical", "roofPerCourse", "roofLoose", "tuftButtonPart"].forEach((key) => {
             if (omitted(given[key]) || (key === "textVertical" && given[key] === null)) return;
             if (!isBool(given[key], lenient || key === "textVertical")) throw new Error(`${where}${key} must be true or false`);
           });
@@ -32443,18 +32450,28 @@ export function LayerlingEditor({
           if (settings.tuftButton === "none") throw new Error("tuftButtonPart needs buttons: set tuftButton");
           if (layerSettings.length > 0) throw new Error("tuftButtonPart needs the tufting to be the only layer");
         }
-        if (settings.brickLoose && settings.pattern === "bricks") {
-          if (!settings.patternPart) throw new Error("brickLoose needs patternPart true");
-          if (!laysLooseBricks(settings, layerSettings)) throw new Error("brickLoose needs the bricks to be the only layer");
-          if (source.hole) throw new Error("A hole cannot get loose bricks");
+        const tileKind = looseTileKind(settings);
+        if (params.roofLoose === true && !tileKind) throw new Error(`roofLoose is for the pattern roof with roofType ${LOOSE_TILE_KINDS.join(", ")}, not for ${settings.pattern === "roof" ? settings.roofType : settings.pattern}`);
+        if (Array.isArray(params.layers) && params.layers.some((layer: { roofLoose?: unknown }) => layer.roofLoose === true || layer.roofLoose === "true")) throw new Error("roofLoose needs the roof to be the only layer");
+        if ((settings.brickLoose && settings.pattern === "bricks") || (settings.roofLoose && tileKind)) {
+          const [option, pieces] = tileKind ? ["roofLoose", "tiles"] : ["brickLoose", "bricks"];
+          if (!settings.patternPart) throw new Error(`${option} needs patternPart true`);
+          if (!laysLooseBricks(settings, layerSettings)) throw new Error(`${option} needs the ${tileKind ? "roof" : "bricks"} to be the only layer`);
+          if (source.hole) throw new Error(`A hole cannot get loose ${pieces}`);
+          // What loose tiles cannot do is refused, not left out unsaid.
+          if (tileKind && params.direction !== undefined && params.direction !== "outward") throw new Error("Loose tiles always stand out of the body: leave direction out");
+          const plainRoof = surfaceTextureToChange({ pattern: "roof" });
+          const idle = tileKind ? (["projection", "axis", "profile", "detail", "keepEdges", "fade", "margin", "faceTurn"] as const).find((key) => params[key] !== undefined && settings[key] !== plainRoof[key]) : undefined;
+          if (idle) throw new Error(`${idle} does nothing to loose tiles, which lie up the slope of every flat face: leave it out`);
           const { made, count, plaster, curved, tooMany } = await bodyWithLooseBricks(source, target, settings, currentShapes());
-          if (findShape(target.id) !== target) throw new Error("The object changed while the bricks were computed; texture it again");
+          if (findShape(target.id) !== target) throw new Error(`The object changed while the ${pieces} were computed; texture it again`);
+          if (tooMany && tileKind) throw new Error(`These would be ${count} loose tiles, more than ${LOOSE_TILES_MAX[tileKind]}: make spacing and roofWidth larger, or pick fewer faces`);
           if (tooMany) throw new Error(`These would be more than ${LOOSE_BRICKS_MAX} loose bricks: make spacing and brickHeight larger, or pick fewer faces`);
-          if (!made) throw new Error(curved ? "Loose bricks lie on flat faces only, and every face that would get them is round" : "No part of this body gets the pattern: check faces, outside and inside, bottomFree and topFree, and zoneFrom and zoneTo");
+          if (!made) throw new Error(curved ? `Loose ${pieces} lie on flat faces only, and every face that would get them is round` : "No part of this body gets the pattern: check faces, outside and inside, bottomFree and topFree, and zoneFrom and zoneTo");
           if (settings.patternColor) rememberPatternColor(settings.patternColor);
-          commitShapes(sceneWithSurfaceBody(currentShapes(), target.id, made, null), [made.id], t("status.looseBricksLaid", { count }));
+          commitShapes(sceneWithSurfaceBody(currentShapes(), target.id, made, null), [made.id], t(tileKind ? "status.looseTilesLaid" : "status.looseBricksLaid", { count }));
           const { masks: _planes, textOutline: _outline, imageOwn: _image, ...shown } = settings;
-          return { object: committedSummary(made), changed: Boolean(under), settings: shown, layers: [], masks: masks.length, looseBricks: { count, plaster, roundFacesLeftPlain: curved } };
+          return { object: committedSummary(made), changed: Boolean(under), settings: shown, layers: [], masks: masks.length, ...(tileKind ? { looseTiles: { count, roundFacesLeftPlain: curved } } : { looseBricks: { count, plaster, roundFacesLeftPlain: curved } }) };
         }
         // The pattern as a part of its own: raised or cut in, the same on every layer - else there would be no body under it.
         if (settings.patternPart && !surfacePatternPartWay(settings, layerSettings)) throw new Error("patternPart needs the pattern raised (direction outward) or cut in (inward), the same on every layer");

@@ -49,6 +49,7 @@ import type { StepExportResult } from "@/lib/stepExport";
 import { getManifoldRuntime, meshForShape } from "@/lib/editorMeshCore";
 import type { SurfaceTextureSettings } from "@/lib/surfaceTexture";
 import { looseBricks, type LooseBricks } from "@/lib/surfaceTextureLooseBricks";
+import { looseTiles, type LooseTiles } from "@/lib/surfaceTextureLooseTiles";
 import { ruinedBricks, type RuinBrick, type RuinResult, type RuinSettings } from "@/lib/brickRuin";
 import { ensureVasePatternMaps, valueNeedsVasePatternMaps, vasePatternMapsReady } from "@/lib/vasePatternMaps";
 import type { ShellEdges, ShellSide, WorkplaneShape } from "@/types/layerling";
@@ -684,6 +685,14 @@ export function jigsawShapesOffThread(targets: readonly WorkplaneShape[], option
 export function looseBricksOffThread(positions: Float64Array, settings: SurfaceTextureSettings): Promise<LooseBricks> {
   const onPage = async () => looseBricks(await getManifoldRuntime(), positions, settings);
   return runGeometryTask<LooseBricks>("looseBricks", { positions, settings }, onPage, () => {
+    throw new Error(t("status.computeTimedOut"));
+  }, undefined, true);
+}
+
+/** looseTiles (lib/surfaceTextureLooseTiles.ts) off the page, as looseBricksOffThread. */
+export function looseTilesOffThread(positions: Float64Array, settings: SurfaceTextureSettings): Promise<LooseTiles> {
+  const onPage = async () => looseTiles(await getManifoldRuntime(), positions, settings);
+  return runGeometryTask<LooseTiles>("looseTiles", { positions, settings }, onPage, () => {
     throw new Error(t("status.computeTimedOut"));
   }, undefined, true);
 }

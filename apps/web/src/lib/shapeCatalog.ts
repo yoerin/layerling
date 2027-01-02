@@ -3622,6 +3622,7 @@ const GENERATED_NAME_KEYS: Record<string, MessageKey> = {
   "Pin end piece": "energyChain.startPiece",
   "Hole end piece": "energyChain.endPiece",
   "Loose brick": "surfaceTexture.brickPart",
+  "Loose roof tile": "surfaceTexture.tilePart",
   "Plaster over bricks": "surfaceTexture.plasterPart",
   // A fan is called after its kind ("5015 blower").
   ...Object.fromEntries(FAN_ORDER.map((fan) => [FAN_NAMES[fan], FAN_LABEL_KEYS[fan]])),

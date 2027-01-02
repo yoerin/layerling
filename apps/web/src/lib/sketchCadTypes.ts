@@ -1,6 +1,7 @@
 import type { CadModifierDeflection } from "@/lib/cadModifierTypes";
 import type { CableCut } from "@/lib/tagCableOffset";
 import type { SketchLoftSection } from "@/lib/cadSketchLoft";
+import type { LooseTiles } from "@/lib/surfaceTextureLooseTiles";
 import type { SketchInset, SketchProfile, SketchRevolveSmoothness, SketchStroke } from "@/types/layerling";
 
 /** One layer of a body built in straight layers (cadPrismStack.ts): an outline pulled up from `from` to `to`, added to the body or cut out of it. */
@@ -25,7 +26,12 @@ export type SketchCadRemeshRequest = {
   capped: CadModifierDeflection;
 };
 
-export type SketchCadBuildRequest = SketchCadRemeshRequest | {
+/** Loose roof tiles, built all together: each has to end where one of another face begins (cadRoofTile.ts). */
+export type SketchCadTilesRequest = { type: "tiles"; requestId: number; laid: Pick<LooseTiles, "tiles" | "forms">; deflection: CadModifierDeflection };
+/** The bodies of loose roof tiles, tiles alike once, and for every tile which one is its own (-1: nothing was left of it). */
+export type SketchCadTilesResponse = { type: "tiles"; requestId: number; bodies: { positions: Float32Array; normals: Float32Array; indices: Uint32Array; brep: string }[]; of: number[] };
+
+export type SketchCadBuildRequest = SketchCadRemeshRequest | SketchCadTilesRequest | {
   type: "build";
   requestId: number;
   profile: SketchProfile;

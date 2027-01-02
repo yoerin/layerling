@@ -17,11 +17,12 @@ import { buildSketchLoftSolid } from "@/lib/cadSketchLoft";
 import { buildInsetSketchSolid } from "@/lib/cadSketchInset";
 import { cableTagSolid } from "@/lib/tagCableOffset";
 import { buildPrismStackSolid } from "@/lib/cadPrismStack";
+import { buildRoofTiles } from "@/lib/cadRoofTile";
 import { buildMessage } from "@/lib/buildStamp";
 import { meshTreatedBody } from "@/lib/cadMeshAccuracy";
 import { fromBrepSafe } from "@/lib/cadBrepSafety";
 import { tessellateCappingFlatGaps } from "@/lib/cadRuledStrips";
-import { SKETCH_EDGE_FAILED, SKETCH_INSET_UNSUPPORTED, SKETCH_STROKE_UNSUPPORTED, type SketchCadBuildRequest, type SketchCadBuildResponse } from "@/lib/sketchCadTypes";
+import { SKETCH_EDGE_FAILED, SKETCH_INSET_UNSUPPORTED, SKETCH_STROKE_UNSUPPORTED, type SketchCadBuildRequest, type SketchCadBuildResponse, type SketchCadTilesResponse } from "@/lib/sketchCadTypes";
 
 let kernelPromise: Promise<OcctKernel> | null = null;
 let occtModuleFactory: OcctModuleFactory | null = null;
@@ -69,7 +70,7 @@ function kernel() {
   return kernelPromise;
 }
 
-function post(message: SketchCadBuildResponse, transfer: Transferable[] = []) {
+function post(message: SketchCadBuildResponse | SketchCadTilesResponse, transfer: Transferable[] = []) {
   self.postMessage(message, { transfer });
 }
 
@@ -97,6 +98,16 @@ async function handleRequest(event: MessageEvent<SketchCadBuildRequest>) {
       const normals = new Float32Array(meshed.mesh.normals);
       const indices = new Uint32Array(meshed.mesh.indices);
       post({ type: "built", requestId: request.requestId, positions, normals, indices, triangleCount: meshed.mesh.triangleCount, brep: request.brep, deflection: meshed.deflection }, [positions.buffer, normals.buffer, indices.buffer]);
+      return;
+    }
+    if (request.type === "tiles") {
+      const { bodies: tiles, of } = buildRoofTiles(cad, request.laid);
+      const bodies = tiles.map((tile) => {
+        const brep = cad!.toBREP(tile);
+        const mesh = tessellateCappingFlatGaps(cad!, tile, { linearDeflection: request.deflection.linear, angularDeflection: request.deflection.angular });
+        return { positions: new Float32Array(mesh.positions), normals: new Float32Array(mesh.normals), indices: new Uint32Array(mesh.indices), brep };
+      });
+      post({ type: "tiles", requestId: request.requestId, bodies, of }, bodies.flatMap(({ positions, normals, indices }) => [positions.buffer, normals.buffer, indices.buffer]));
       return;
     }
     let result: ShapeHandle;

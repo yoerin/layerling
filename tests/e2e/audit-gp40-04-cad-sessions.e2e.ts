@@ -11,6 +11,7 @@ import { importLylProject } from "@/lib/lylProject";
 import { referenceImageShape } from "@/lib/referenceImage";
 import { importedShapeFromStl } from "@/lib/stlImport";
 import { loadTextFonts } from "@/lib/textFonts";
+import { looseBricksChanged } from "@/lib/surfaceTextureShape";
 import { isNonSolidShape } from "@/lib/workplaneShapes";
 import type { WorkplaneShape } from "@/types/layerling";
 
@@ -459,4 +460,53 @@ describe("audit gp40-04: real OCCT + Manifold interplay session", () => {
     await press(/^Delete face/);
     await wallsDone(volume);
   });
+
+  it("lays loose roof tiles (Discussion #3132) as exact bodies, refuses what does nothing to them, and keeps them through save, STL and STEP", async () => {
+    const editor = await openEditor([]);
+    const id = ((await editor.run("create_shape", { kind: "roof", x: 0, z: 0, width: 30, depth: 16, height: 40 })).data!.object as { id: string }).id;
+    const roof = { id, pattern: "roof", roofType: "sTile", roofLoose: true, patternPart: true, spacing: 6, depth: 1.5 };
+    for (const [given, why] of [
+      [{ roofType: "tiles" }, /roofLoose is for the pattern roof with roofType slate, sTile, beaver, not for tiles/],
+      [{ pattern: "siding" }, /not for siding/],
+      [{ patternPart: false }, /needs patternPart true/],
+      [{ direction: "inward" }, /always stand out/],
+      [{ faceTurn: 20 }, /faceTurn does nothing to loose tiles/],
+      [{ profile: "dome" }, /profile does nothing to loose tiles/],
+      [{ spacing: 1.2 }, /would be \d+ loose tiles, more than 500/],
+      [{ layers: [{ pattern: "roof", roofType: "slate", roofLoose: true, faces: ["top"] }] }, /only layer/],
+    ] as const) expect((await editor.run("texture_surface", { ...roof, ...given })).error, JSON.stringify(given)).toMatch(why);
+
+    const laid = await editor.run("texture_surface", roof);
+    expect(laid.error).toBeUndefined();
+    const { count } = laid.data!.looseTiles as { count: number };
+    const bundle = (await editor.getScene()).rawShapes[0];
+    const tiles = bundle.groupedShapes!.slice(1);
+    expect(count).toBeGreaterThan(50);
+    expect(tiles).toHaveLength(count);
+    expect(tiles.every((tile) => tile.name === "Loose roof tile" && tile.cadBrep)).toBe(true);
+    expect(looseBricksChanged(bundle)).toBe(false);
+
+    // The settings it gives back can be given again as they are.
+    expect((await editor.run("texture_surface", { ...(laid.data!.settings as object), patternColor: "#b5532f", id: bundle.id })).error).toBeUndefined();
+    const saved = await editor.run("save_project", {});
+    const [opened] = (await importLylProject(base64ToUint8Array(saved.data!.base64 as string))).shapes;
+    expect(opened.surfaceTexture).toMatchObject({ roofLoose: true, roofType: "sTile" });
+    expect(looseBricksChanged(opened)).toBe(false);
+
+    // In an STL one closed body: the roof and no more than its tiles on top.
+    const runtime = await getManifoldRuntime();
+    const volume = manifoldVolOf(runtime, [bundle])!;
+    const plain = meshVolume(meshForShape(bundle.groupedShapes![0]));
+    expect(volume).toBeGreaterThan(plain * 1.05);
+    expect(volume).toBeLessThan(plain + tiles.reduce((sum, tile) => sum + meshVolume(meshForShape(tile)), 0));
+
+    // A tile taken away: changing the texture needs a yes.
+    await editor.run("open_group", { id: bundle.id });
+    const one = (await editor.getScene()).rawShapes.find((shape) => shape.name === "Loose roof tile")!;
+    expect((await editor.run("delete_objects", { ids: [one.id] })).ok).toBe(true);
+    await editor.run("close_group");
+    const worked = (await editor.getScene()).rawShapes[0];
+    expect((await editor.run("texture_surface", { ...roof, id: worked.id, spacing: 7 })).error).toMatch(/loose bricks or tiles/);
+    expect((await editor.run("texture_surface", { ...roof, id: worked.id, spacing: 7, discardBrickChanges: true })).ok).toBe(true);
+  }, 120_000);
 });

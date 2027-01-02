@@ -1,8 +1,9 @@
 import { withArchPartRegions } from "@/lib/archPartWall";
-import { cadShapeFromSketchProfile } from "@/lib/editorSketchCad";
-import { looseBricksOffThread, wholeOnThePage } from "@/lib/geometryWorker";
+import { cadShapeFromSketchProfile, cadShapesFromRoofTiles } from "@/lib/editorSketchCad";
+import { looseBricksOffThread, looseTilesOffThread, wholeOnThePage } from "@/lib/geometryWorker";
 import type { SurfaceTextureSettings } from "@/lib/surfaceTexture";
-import { LOOSE_BRICK_NAME, LOOSE_PLASTER_NAME } from "@/lib/surfaceTextureLooseBricks";
+import { LOOSE_BRICK_NAME, LOOSE_PLASTER_NAME, type LooseBrick, type LooseBricks, type Vec3 } from "@/lib/surfaceTextureLooseBricks";
+import { LOOSE_TILE_NAME, looseTileKind } from "@/lib/surfaceTextureLooseTiles";
 import { looseBrickColors, looseBricksBundle, surfacePatternColor, surfaceTextureInputAsync } from "@/lib/surfaceTextureShape";
 import type { SketchProfile, WorkplaneShape } from "@/types/layerling";
 
@@ -17,18 +18,34 @@ export async function extrudedBrick(outline: [number, number][][], height: numbe
   return cadShapeFromSketchProfile({ points, segments }, height, null);
 }
 
+/** The settings' roof tiles on a body (see surfaceTextureLooseTiles.ts), built and where they lie: none when they would be `tooMany`. */
+async function builtTiles(positions: Float64Array, settings: SurfaceTextureSettings): Promise<LooseBricks & { count: number }> {
+  const laid = await looseTilesOffThread(positions, settings);
+  const bodies = laid.tiles.length ? await cadShapesFromRoofTiles(laid) : [];
+  const bricks = laid.tiles.flatMap(({ at, u, v, n }, index): LooseBrick[] => {
+    const body = bodies[index];
+    if (!body) return [];
+    const middle = body.elevation! + body.height / 2;
+    return [{ center: [0, 1, 2].map((k) => at[k] + body.x * u[k] + middle * n[k] - body.z * v[k]) as Vec3, u, v, n, size: [body.width!, body.depth!, body.height], body }];
+  });
+  return { bricks, count: laid.tooMany ? laid.count : bricks.length, curved: laid.curved, tooMany: laid.tooMany, plaster: null };
+}
+
 /**
- * `source` with loose bricks on it (see surfaceTextureLooseBricks.ts), in the colour the settings ask for, else the one
+ * `source` with loose bricks or roof tiles on it (see surfaceTextureLooseBricks.ts), in the colour the settings ask for, else the one
  * the bricks of `previous` had. The building parts among `shapes` keep the bricks away from where they sit. `made` is
- * null when no face gets one, or when they would be `tooMany`.
+ * null when no face gets one, or when they would be `tooMany`; of tiles `count` says then how many.
  */
 export async function bodyWithLooseBricks(source: WorkplaneShape, previous: WorkplaneShape, settings: SurfaceTextureSettings, shapes: readonly WorkplaneShape[]) {
   const positions = await wholeOnThePage(() => surfaceTextureInputAsync(source));
-  const { bricks, curved, tooMany, plaster } = await looseBricksOffThread(positions, withArchPartRegions(settings, previous, shapes, positions));
+  const tiles = looseTileKind(settings);
+  const placed = withArchPartRegions(settings, previous, shapes, positions);
+  const laid: LooseBricks & { count?: number } = await (tiles ? builtTiles(positions, placed) : looseBricksOffThread(positions, placed));
+  const { bricks, curved, tooMany, plaster } = laid;
   const before = looseBrickColors(previous);
   const color = settings.patternColor || before.brick || surfacePatternColor(settings, source.color);
   // The plaster starts in the wall's own colour, as the mortar.
   const coat = plaster && { positions: plaster, color: before.plaster ?? source.color, name: LOOSE_PLASTER_NAME };
-  const made = await looseBricksBundle(source, bricks, settings, { color, name: LOOSE_BRICK_NAME }, coat, extrudedBrick);
-  return { made, count: bricks.length, plaster: Boolean(plaster), curved, tooMany };
+  const made = await looseBricksBundle(source, bricks, settings, { color, name: tiles ? LOOSE_TILE_NAME : LOOSE_BRICK_NAME }, coat, extrudedBrick);
+  return { made, count: laid.count ?? bricks.length, plaster: Boolean(plaster), curved, tooMany };
 }

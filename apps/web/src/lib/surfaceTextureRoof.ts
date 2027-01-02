@@ -44,6 +44,10 @@ export function sTilePlaces(steps: number) {
 /** The coverings that take a number of pieces of its own for every course of a cone: the others have waves or seams in line up the slope. */
 export const ROOF_CONE_KINDS: readonly RoofKind[] = ["shingles", "shakes", "slate", "beaver"];
 
+/** The coverings that can be laid as loose tiles (Discussion #3132, see surfaceTextureLooseTiles.ts). */
+export const LOOSE_TILE_KINDS = ["slate", "sTile", "beaver"] as const satisfies readonly RoofKind[];
+export type LooseTileKind = (typeof LOOSE_TILE_KINDS)[number];
+
 /**
  * How far along the courses of a cone begin, in their own pieces: course `j` this share times j(j + 1)/2. Going up a cone
  * the number of pieces falls by about as much in every course, so with half a piece along, or any other even step, the
@@ -90,6 +94,16 @@ function smooth(a: number, b: number, x: number) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
+
+/** How far up one tile's lower edge stands over the one below, as a share of the depth, and whether every other course lies half a tile along. */
+export function roofTileLay(kind: LooseTileKind) {
+  const { lean, half } = ROOF_LAYS[kind];
+  return { drop: kind === "sTile" ? (1 - S_TILE_WAVE) * lean : lean, half };
+}
+
+/** An S-shaped tile's profile across it where it turns (see sTileWave): its place, 0 to 1, and how far down it is there, as a share of the depth. */
+export const S_TILE_TURNS: readonly [number, number][] = ([[0, S_TILE_START], [S_TILE_LOW, 0], [S_TILE_TOP, 1], [1, S_TILE_EDGE]] as const)
+  .map(([at, wave]) => [at, S_TILE_WAVE * (1 - wave)]);
 
 /** A piece's width, mm: `width` if given, else the covering's own share of the course height (a metal panel's: the spacing). */
 export function roofPieceWidth(kind: RoofKind, P: number, width: number) {
